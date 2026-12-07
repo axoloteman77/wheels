@@ -92,7 +92,7 @@ export default function Vault() {
     <section className="view vault on">
       <aside className="side">
         <div className="card">
-          <p className="mono">Pilot 001</p>
+          <p className="mono">Eva_01</p>
           <div className="who">
             <Avatar name="Alex Ríos" c="lg" />
             <div><strong>Alex Ríos</strong><span className="mu">@axle.01 · CDMX</span></div>
