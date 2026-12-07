@@ -1,0 +1,31 @@
+/* ===== Animaciones ===== */
+
+/* Odómetro */
+.odo{--oh:1.15em;display:inline-flex;height:var(--oh);overflow:hidden;vertical-align:bottom}
+.odo-col{display:block;height:var(--oh);overflow:hidden}
+.odo-strip{display:flex;flex-direction:column;transition:transform .65s cubic-bezier(.2,.8,.2,1)}
+.odo-strip span{display:block;height:var(--oh);line-height:var(--oh);text-align:center}
+
+/* Botón magnético */
+.mag{display:inline-flex;padding:16px;margin:-16px}
+.mag>.btn{transition:transform .25s cubic-bezier(.2,.8,.2,1),background .15s}
+
+/* Split text: empieza cuando el loader termina (html[data-ready]) */
+.sw{display:inline-block;white-space:nowrap}
+.ch{display:inline-block;opacity:0;transform:translateY(.55em);animation:chIn .55s cubic-bezier(.2,.8,.2,1) forwards}
+html:not([data-ready]) .ch{animation-play-state:paused}
+@keyframes chIn{to{opacity:1;transform:none}}
+
+/* Rueda de fondo con scroll */
+.bgwheel{position:fixed;right:-18vmin;bottom:-18vmin;width:min(520px,80vmin);height:min(520px,80vmin);opacity:.09;pointer-events:none;z-index:-1}
+
+@media (max-width:860px){
+  .mag{display:flex;padding:0;margin:0}
+  .mag>.btn{flex:1}
+  .acts .mag{flex:1}
+  .bgwheel{opacity:.06}
+}
+/* Con "reducir movimiento" el texto se ve completo y sin animar */
+@media (prefers-reduced-motion:reduce){
+  .ch{opacity:1!important;transform:none!important}
+}
