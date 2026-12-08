@@ -41,8 +41,9 @@ function Person({ n, s }: { n: string; s: string }) {
 }
 
 function Post({ p }: { p: PostRec }) {
-  const { bump } = useApp();
-  const [r, setR] = useState(false), [open, setOpen] = useState(false);
+  const { bump, say } = useApp();
+  const { user, deletePost } = useAuth();
+  const [sure, setSure] = useState(false);  const [r, setR] = useState(false), [open, setOpen] = useState(false);
   const [own, setOwn] = useState(false), [wl, setWl] = useState(false);
   return (
     <article className="card post">
