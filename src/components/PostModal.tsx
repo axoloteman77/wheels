@@ -1,0 +1,91 @@
+"use client";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useApp } from "@/context/AppContext";
+import { useAuth } from "@/context/AuthContext";
+import { Icon } from "./ui";
+import { resizeImage } from "@/lib/image";
+
+const CHANNELS = ["r/HotWheels", "r/Customs", "r/LEGO", "r/JDM"];
+const SERIES = ["Diecast / 1:64", "Diecast / 1:43", "LEGO Icons / 1:16", "LEGO Technic", "Otro"];
+const hue = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+
+export function PostModal() {
+  const { postOpen, setPostOpen, addPost } = useAuth();
+  const { say } = useApp();
+  const ref = useRef<HTMLDialogElement>(null);
+  const [ti, setTi] = useState("");
+  const [d, setD] = useState("");
+  const [c, setC] = useState(CHANNELS[0]);
+  const [sc, setSc] = useState(SERIES[0]);
+  const [tags, setTags] = useState("");
+  const [photo, setPhoto] = useState<string | undefined>();
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const dlg = ref.current;
+    if (!dlg) return;
+    if (postOpen && !dlg.open) dlg.showModal();
+    if (!postOpen && dlg.open) dlg.close();
+  }, [postOpen]);
+
+  const pickFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    if (!f.type.startsWith("image/")) { setErr("El archivo debe ser una imagen."); return; }
+    setBusy(true);
+    setErr(null);
+    try { setPhoto(await resizeImage(f)); } catch { setErr("No se pudo leer la imagen."); }
+    setBusy(false);
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (ti.trim().length < 3) { setErr("Escribe un título de al menos 3 caracteres."); return; }
+    const tg = tags.split(",").map(t => t.replace(/^#/, "").trim()).filter(Boolean).slice(0, 4);
+    const res = addPost({ ti: ti.trim(), d: d.trim(), c, sc, tags: tg.length ? tg : ["Hallazgo"], h: hue(ti), img: ti.trim(), photo });
+    if (res) { setErr(res); return; }
+    say("Publicación subida.");
+    setTi(""); setD(""); setTags(""); setPhoto(undefined); setErr(null);
+    setPostOpen(false);
+  };
+
+  return (
+    <dialog ref={ref} className="postdlg" aria-labelledby="np-t" onClose={() => setPostOpen(false)}>
+      <form method="dialog" className="mrail">
+        <span className="mono grn">New find / Unit 01</span>
+        <button className="icon-btn" aria-label="Cerrar"><Icon n="x" /></button>
+      </form>
+      <h2 id="np-t">Comparte tu hallazgo</h2>
+
+      <form className="pform" onSubmit={submit} noValidate>
+        <label className="field">Título
+          <input value={ti} maxLength={60} onChange={e => setTi(e.target.value)} placeholder="Midnight Purple. Ahora en 1:64." />
+        </label>
+        <label className="field">Descripción
+          <textarea value={d} maxLength={280} onChange={e => setD(e.target.value)} placeholder="Cuéntanos la historia de la pieza." />
+        </label>
+        <div className="row2">
+          <label className="field">Canal
+            <select value={c} onChange={e => setC(e.target.value)}>{CHANNELS.map(x => <option key={x}>{x}</option>)}</select>
+          </label>
+          <label className="field">Serie / escala
+            <select value={sc} onChange={e => setSc(e.target.value)}>{SERIES.map(x => <option key={x}>{x}</option>)}</select>
+          </label>
+        </div>
+        <label className="field">Etiquetas (separadas por coma)
+          <input value={tags} onChange={e => setTags(e.target.value)} placeholder="Custom, JDM, Hot Wheels" />
+        </label>
+        <label className="drop">
+          {photo
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src={photo} alt="Vista previa de tu foto" />
+            : <span>{busy ? "Procesando foto…" : "Toca para elegir una foto (opcional)"}</span>}
+          <input type="file" accept="image/*" onChange={pickFile} />
+        </label>
+        {err && <p className="err" role="alert">{err}</p>}
+        <button className="btn primary" type="submit" disabled={busy}>Publicar</button>
+      </form>
+    </dialog>
+  );
+}

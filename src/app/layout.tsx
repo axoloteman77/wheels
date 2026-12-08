@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./animations.css";
+import "./pages.css";
 import { AppProvider } from "@/context/AppContext";
+import { AuthProvider } from "@/context/AuthContext";
 import { Sprite } from "@/components/Sprite";
-import { Header, BottomNav } from "@/components/Header";
+import { ScrollWheel } from "@/components/ScrollWheel";
+import { AppFrame } from "@/components/AppFrame";
 import { Loader, Toast } from "@/components/Shell";
 import { ShareModal } from "@/components/ShareModal";
-import "./globals.css";
-import "./animations.css";
-import { ScrollWheel } from "@/components/ScrollWheel";
+import { PostModal } from "@/components/PostModal";
 
 export const metadata: Metadata = {
   title: "CollectorHub",
@@ -27,14 +29,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <AppProvider>
-          <Sprite />
-          <ScrollWheel />
-          <Loader />
-          <Header />
-          <main>{children}</main>
-          <BottomNav />
-          <ShareModal />
-          <Toast />
+          <AuthProvider>
+            <Sprite />
+            <ScrollWheel />
+            <Loader />
+            <AppFrame>{children}</AppFrame>
+            <ShareModal />
+            <PostModal />
+            <Toast />
+          </AuthProvider>
         </AppProvider>
       </body>
     </html>

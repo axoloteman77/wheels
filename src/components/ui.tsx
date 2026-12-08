@@ -16,10 +16,10 @@ export const Avatar = ({ name, c = "" }: { name: string; c?: string }) => (
 );
 
 /* Foto: gradiente de respaldo. Si guardas public/img/<nombre-en-minusculas>.jpg se muestra sola. */
-export const Photo = ({ name, h, cls = "", children }: { name: string; h: number; cls?: string; children?: ReactNode }) => (
+export const Photo = ({ name, h, cls = "", src, children }: { name: string; h: number; cls?: string; src?: string; children?: ReactNode }) => (
   <div className={`photo ${cls}`} style={{ "--h": h } as CSSProperties} role="img" aria-label={name}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={`/img/${slug(name)}.jpg`} alt="" loading="lazy" onError={e => { e.currentTarget.style.display = "none"; }} />
+    <img src={src ?? `/img/${slug(name)}.jpg`} alt="" loading="lazy" onError={e => { e.currentTarget.style.display = "none"; }} />
     {children}
   </div>
 );

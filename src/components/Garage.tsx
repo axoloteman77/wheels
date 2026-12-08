@@ -3,12 +3,14 @@ import { useState } from "react";
 import { PIECES } from "@/data/data";
 import { Avatar, Icon, Photo } from "./ui";
 import { useApp } from "@/context/AppContext";
-import { Magnetic } from "./Magnetic";
+import { useAuth } from "@/context/AuthContext";
 import { Odometer } from "./Odometer";
+import { Magnetic } from "./Magnetic";
 import { SplitText } from "./SplitText";
 
 export default function Garage() {
   const { owned, wish, setShareOpen } = useApp();
+  const { user } = useAuth();
   const [tab, setTab] = useState<"own" | "wish" | "cards">("own");
   const list = PIECES.filter(p => (tab === "own" ? !p.w : tab === "wish" ? !!p.w : false));
 
@@ -18,18 +20,16 @@ export default function Garage() {
         <div className="gtitle">
           <div>
             <p className="eyebrow">Archivo / Mi Garage</p>
-            <SplitText as="h1" text="Mi Garage" delay={200} />
+            <SplitText as="h1" text="Mi Garage" />
             <p className="mu">Tu colección, ordenada pieza por pieza.</p>
           </div>
-          <Magnetic>
-            <button className="btn primary" onClick={() => setShareOpen(true)}><Icon n="share" />Share Collection Card</button>
-          </Magnetic>
+          <Magnetic><button className="btn primary" onClick={() => setShareOpen(true)}><Icon n="share" />Share Collection Card</button></Magnetic>
         </div>
 
         <div className="card plate">
           <div className="who">
-            <Avatar name="Alex Ríos" c="xl" />
-            <div><strong className="big">Alex Ríos</strong><span className="mu">@axle.01 · CDMX, México</span></div>
+            <Avatar name={user?.name ?? "Coleccionista"} c="xl" />
+            <div><strong className="big">{user?.name}</strong><span className="mu">@{user?.handle}</span></div>
           </div>
           <dl className="stats three">
             <div><dd><Odometer value={owned} /></dd><dt>Owned</dt></div>

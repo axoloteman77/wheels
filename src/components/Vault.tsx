@@ -1,10 +1,12 @@
 "use client";
 import { useRef, useState } from "react";
-import { CHANNELS, CHIPS, FINDS, PEOPLE, POSTS } from "@/data/data";
+import { CHANNELS, CHIPS, FINDS, PEOPLE } from "@/data/data";
 import { Avatar, Icon, Photo, Wheel, spin } from "./ui";
 import { useApp } from "@/context/AppContext";
-import { Magnetic } from "./Magnetic";
+import { useAuth } from "@/context/AuthContext";
+import { ago, type PostRec } from "@/lib/store";
 import { Odometer } from "./Odometer";
+import { Magnetic } from "./Magnetic";
 import { SplitText } from "./SplitText";
 import { flyToGarage } from "@/lib/flyTo";
 
@@ -38,7 +40,7 @@ function Person({ n, s }: { n: string; s: string }) {
   );
 }
 
-function Post({ p }: { p: (typeof POSTS)[number] }) {
+function Post({ p }: { p: PostRec }) {
   const { bump } = useApp();
   const [r, setR] = useState(false), [open, setOpen] = useState(false);
   const [own, setOwn] = useState(false), [wl, setWl] = useState(false);
@@ -46,10 +48,10 @@ function Post({ p }: { p: (typeof POSTS)[number] }) {
     <article className="card post">
       <header>
         <Avatar name={p.a} />
-        <div><strong>{p.a} <span className="mu">{p.u}</span></strong><span className="mu">{p.c} · {p.t}</span></div>
+        <div><strong>{p.a} <span className="mu">{p.u}</span></strong><span className="mu">{p.c} · {ago(p.created)}</span></div>
         <button className="icon-btn" aria-label="Más opciones"><Icon n="filter" /></button>
       </header>
-      <Photo name={p.img} h={p.h}><span className="tagpill">{p.sc}</span><span className="count">01 / 03</span></Photo>
+      <Photo name={p.img} h={p.h} src={p.photo}><span className="tagpill">{p.sc}</span><span className="count">01 / 03</span></Photo>
       <div className="ptags">
         {p.tags.map((g, i) => <span key={g} className={`tag${i === 0 && /Custom|MOC/.test(g) ? " org" : ""}`}>{i ? "#" : ""}{g}</span>)}
       </div>
@@ -58,15 +60,10 @@ function Post({ p }: { p: (typeof POSTS)[number] }) {
       {open && <p className="desc">{p.d}</p>}
       <div className="acts-row">
         <button className={`respect${r ? " on" : ""}`} aria-pressed={r} onClick={e => { setR(!r); spin(e.currentTarget.querySelector(".wheel")); }}>
-          <Wheel c="sm" /><span><b className="cnt">{p.r + (r ? 1 : 0)}</b><small>Respect</small></span>
+          <Wheel c="sm" /><span><b className="cnt"><Odometer value={p.r + (r ? 1 : 0)} /></b><small>Respect</small></span>
         </button>
         <button className="msg" aria-label="Comentarios"><Icon n="msg" />{p.m}</button>
-        <button className={`sq${own ? " on" : ""}`} aria-pressed={own} aria-label="Marcar como tengo" data-tip="¿Lo tienes?"
-          onClick={e => {
-            if (own) { setOwn(false); bump("owned", -1); return; }
-            setOwn(true);
-            flyToGarage(e.currentTarget, () => bump("owned", 1));
-          }}><Icon n="check" /></button>
+        <button className={`sq${own ? " on" : ""}`} aria-pressed={own} aria-label="Marcar como tengo" data-tip="¿Lo tienes?" onClick={e => { const on = !own; setOwn(on); if (on) flyToGarage(e.currentTarget, () => bump("owned", 1)); else bump("owned", -1); }}><Icon n="check" /></button>
         <button className={`sq wl${wl ? " on" : ""}`} aria-pressed={wl} aria-label="Guardar en wishlist" data-tip="¿Lo buscas?" onClick={() => { setWl(!wl); bump("wish", wl ? -1 : 1); }}><Icon n="bookmark" /></button>
       </div>
     </article>
@@ -74,16 +71,20 @@ function Post({ p }: { p: (typeof POSTS)[number] }) {
 }
 
 export default function Vault() {
-  const { owned, wish, setShareOpen, say } = useApp();
+  const { owned, wish, say } = useApp();
+  const { user, posts, setPostOpen } = useAuth();
+  const [now] = useState(() => Date.now());
   const [tab, setTab] = useState<"all" | "follow" | "new">("all");
   const [q, setQ] = useState("");
   const [pg, setPg] = useState(1);
   const hunt = useRef<HTMLDivElement>(null);
 
   const t = flat(q);
-  const list = POSTS
+  // "Para ti": por Respect, pero lo publicado en la última hora sube al principio
+  const score = (p: PostRec) => p.r + (now - p.created < 3600000 ? 1000 : 0);
+  const list = posts
     .filter(p => (tab !== "follow" || p.f) && (!t || flat([p.a, p.ti, p.c, p.sc, ...p.tags].join(" ")).includes(t)))
-    .sort(tab === "new" ? (a, b) => a.min - b.min : (a, b) => b.r - a.r);
+    .sort(tab === "new" ? (a, b) => b.created - a.created : (a, b) => score(b) - score(a));
 
   const pick = (v: string) => setQ(q.toLowerCase() === v.toLowerCase() ? "" : v);
   const step = () => ((hunt.current?.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0) + 16;
@@ -92,15 +93,12 @@ export default function Vault() {
     <section className="view vault on">
       <aside className="side">
         <div className="card">
-          <p className="mono">Eva_01</p>
+          <p className="mono">Pilot 001</p>
           <div className="who">
-            <Avatar name="Alex Ríos" c="lg" />
-            <div><strong>Alex Ríos</strong><span className="mu">@axle.01 · CDMX</span></div>
+            <Avatar name={user?.name ?? "Coleccionista"} c="lg" />
+            <div><strong>{user?.name}</strong><span className="mu">@{user?.handle}</span></div>
           </div>
-          <dl className="stats">
-            <div><dd><Odometer value={owned} /></dd><dt>Owned</dt></div>
-            <div><dd><Odometer value={wish} /></dd><dt>Wishlist</dt></div>
-          </dl>
+          <dl className="stats"><div><dd><Odometer value={owned} /></dd><dt>Owned</dt></div><div><dd><Odometer value={wish} /></dd><dt>Wishlist</dt></div></dl>
         </div>
         <div className="card">
           <p className="mono">Community channels</p>
@@ -115,12 +113,10 @@ export default function Vault() {
         <div className="intro">
           <div>
             <p className="eyebrow"><i className="dot" />The collector network / Unit 01</p>
-            <SplitText as="h1" text="Tu obsesión. Tu lugar." delay={200} />
+            <SplitText as="h1" text="Tu obsesión. Tu lugar." />
             <p className="mu">Hallazgos reales. Colecciones únicas. Una comunidad que entiende.</p>
           </div>
-          <Magnetic>
-            <button className="btn primary" onClick={() => setShareOpen(true)}><Icon n="plus" />Compartir hallazgo</button>
-          </Magnetic>
+          <Magnetic><button className="btn primary" onClick={() => setPostOpen(true)}><Icon n="plus" />Compartir hallazgo</button></Magnetic>
         </div>
 
         <div className="searchwrap">
@@ -155,7 +151,7 @@ export default function Vault() {
                 <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>{l}</button>
               ))}
             </div>
-            {list.length ? list.map(p => <Post key={p.ti} p={p} />) : <p className="empty">No hay piezas para «{q}». Prueba con otro modelo o serie.</p>}
+            {list.length ? list.map(p => <Post key={p.id} p={p} />) : <p className="empty">No hay piezas para «{q}». Prueba con otro modelo o serie.</p>}
             <p className="mono end">Siempre hay una pieza más.</p>
           </section>
 

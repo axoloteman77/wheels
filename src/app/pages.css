@@ -1,0 +1,60 @@
+/* ===== Login, dashboard y publicar ===== */
+:root{color-scheme:dark}
+
+/* formularios */
+.field{display:grid;gap:6px;font-size:13px;color:var(--mu)}
+.field input,.field select,.field textarea{width:100%;min-height:46px;padding:0 14px;background:var(--s2);border:1px solid var(--line);border-radius:10px;color:var(--tx);font:inherit}
+.field textarea{padding:12px 14px;min-height:96px;resize:vertical}
+.field input:focus,.field select:focus,.field textarea:focus{outline:0;border-color:var(--grn)}
+.err{padding:10px 12px;border-radius:8px;background:rgba(255,122,26,.12);color:var(--org);font-size:14px}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.sm{min-height:36px;padding:0 12px;font-size:13px}
+.btn.danger{border-color:var(--org);color:var(--org)}
+
+/* login */
+.authpage{min-height:100vh;display:grid;place-items:center;padding:24px}
+.authcard{width:min(420px,100%);display:grid;gap:16px;padding:28px}
+.authcard .brand{justify-content:center}
+.authcard h1{font-size:28px;text-align:center;margin:0}
+.authcard .feedtabs{width:100%;margin:0}
+.authcard .feedtabs button{flex:1}
+.authcard form{display:grid;gap:14px}
+.note{text-align:center}
+
+/* publicar */
+dialog.postdlg{width:min(560px,94vw)}
+.pform{display:grid;gap:14px;margin-top:16px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.drop{position:relative;display:grid;place-items:center;min-height:130px;border:1px dashed var(--pur);border-radius:12px;color:var(--mu);cursor:pointer;overflow:hidden;text-align:center;padding:8px}
+.drop img{width:100%;max-height:220px;object-fit:cover;border-radius:8px}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop:focus-within{outline:2px solid var(--grn)}
+
+/* cabecera con sesión */
+.uname{color:var(--mu);font-size:14px}
+.bnav.five{grid-template-columns:repeat(5,1fr)}
+
+/* dashboard */
+.dash{max-width:1180px;margin:0 auto;padding:32px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:22px 0}
+.kpi{display:grid;gap:6px}
+.kpi b{font:700 36px/1 var(--head)}
+.kpi span{color:var(--mu);font-size:13px}
+.panels{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;margin-bottom:16px}
+.dash h3{font-size:17px;margin-bottom:12px}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:96px 1fr 28px;gap:10px;align-items:center;min-height:32px;font:500 12px var(--mono);color:var(--mu)}
+.track{height:10px;border-radius:5px;background:var(--s2)}
+.track i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,var(--pur),var(--grn));transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.tblwrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font:500 12px var(--mono);color:var(--mu);padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid var(--s3);vertical-align:middle}
+
+@media (max-width:860px){
+  .uname{display:none}
+  .kpis{grid-template-columns:1fr 1fr}
+  .panels{grid-template-columns:1fr}
+  .dash{padding:20px 16px 96px}
+  .row2{grid-template-columns:1fr}
+}

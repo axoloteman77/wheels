@@ -6,10 +6,7 @@ export function Loader() {
   const [off, setOff] = useState(false);
   useEffect(() => {
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const t = setTimeout(() => {
-      setOff(true);
-      document.documentElement.dataset.ready = "1";
-    }, reduce ? 0 : 700);
+    const t = setTimeout(() => { document.documentElement.dataset.ready = "1"; setOff(true); }, reduce ? 0 : 700);
     return () => clearTimeout(t);
   }, []);
   return (

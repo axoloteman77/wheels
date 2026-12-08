@@ -2,11 +2,15 @@
 import { useEffect, useRef } from "react";
 import { Avatar, Icon, Photo, Wheel } from "./ui";
 import { useApp } from "@/context/AppContext";
-import { Magnetic } from "./Magnetic";
+import { useAuth } from "@/context/AuthContext";
 import { Odometer } from "./Odometer";
+import { Magnetic } from "./Magnetic";
+import { SplitText } from "./SplitText";
 
 export function ShareModal() {
   const { owned, wish, shareOpen, setShareOpen, say } = useApp();
+  const { user } = useAuth();
+  const name = user?.name ?? "Coleccionista";
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -28,7 +32,7 @@ export function ShareModal() {
         <span className="mono grn">Card generator / Snap-in module</span>
         <button className="icon-btn" aria-label="Cerrar"><Icon n="x" /></button>
       </form>
-      <h2 id="sh-t">Tu colección merece su propia card.</h2>
+      <SplitText key={shareOpen ? "o" : "c"} as="h2" id="sh-t" text="Tu colección merece su propia card." />
       <p className="mu">Lista para salir del garage. Comparte tus piezas, no una captura de pantalla.</p>
 
       <div className="stage">
@@ -38,17 +42,14 @@ export function ShareModal() {
           <div className="mast"><strong>CollectorHub</strong><span className="mono">The collector series / EVA-01</span></div>
           <div className="cbody">
             <div className="crow">
-              <Avatar name="Alex Ríos" />
-              <div><strong>Alex Ríos</strong><span className="mono">@axle.01 / CDMX, México</span></div>
+              <Avatar name={name} />
+              <div><strong>{name}</strong><span className="mono">@{user?.handle}</span></div>
               <Wheel c="sm grnw" />
             </div>
             <Photo name="Nissan Skyline GT-R R34" h={270} cls="hero"><span className="plate">Nissan Skyline GT-R R34 / Custom / 1:64</span></Photo>
             <div className="pockets"><Photo name="Porsche 911 Turbo" h={28} /><Photo name="Datsun Bluebird 510" h={350} /></div>
             <div className="cstats">
-              <dl className="stats">
-                <div><dd><Odometer value={owned} /></dd><dt>Owned</dt></div>
-                <div><dd><Odometer value={wish} /></dd><dt>Wishlist</dt></div>
-              </dl>
+              <dl className="stats"><div><dd><Odometer value={owned} /></dd><dt>Owned</dt></div><div><dd><Odometer value={wish} /></dd><dt>Wishlist</dt></div></dl>
               <p className="mono">CH-000124<br />Est. 2021 / Vol. 01</p>
             </div>
           </div>
@@ -58,12 +59,8 @@ export function ShareModal() {
 
       <div className="cfg mono"><span>PNG / 1080 × 1350</span><span>Alta resolución · Sin marca de agua</span></div>
       <div className="acts">
-        <Magnetic>
-          <button className="btn ghost" onClick={copy}><Icon n="link" />Copiar enlace</button>
-        </Magnetic>
-        <Magnetic>
-          <button className="btn primary" onClick={() => say("La descarga en PNG se activa en la siguiente fase.")}><Icon n="down" />Descargar PNG</button>
-        </Magnetic>
+        <button className="btn ghost" onClick={copy}><Icon n="link" />Copiar enlace</button>
+        <Magnetic><button className="btn primary" onClick={() => say("La descarga en PNG se activa en la siguiente fase.")}><Icon n="down" />Descargar PNG</button></Magnetic>
       </div>
     </dialog>
   );
