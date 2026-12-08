@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { Header, BottomNav } from "./Header";
+import { Skeleton } from "./Shell";
 
 /* Protege las rutas según la sesión:
    sin sesión -> /login · admin -> /dashboard · usuario normal -> / (y no puede entrar a /dashboard) */
@@ -24,7 +25,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
 
   useEffect(() => { if (to) router.replace(to); }, [to, router]);
 
-  if (!ready || to) return null;
+  if (!ready || to) return to === "/login" || onLogin ? null : <Skeleton />;
   return (
     <>
       {!onLogin && <Header />}

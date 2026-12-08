@@ -22,3 +22,21 @@ export function Toast() {
   const { toast } = useApp();
   return <div className={`toast${toast.show ? " show" : ""}`} role="status">{toast.msg}</div>;
 }
+
+/* Esqueleto mientras se lee la sesión: misma silueta que la app para que no "salte" al cargar. */
+export function Skeleton() {
+  return (
+    <div className="skel" aria-busy="true" aria-label="Cargando">
+      <div className="sk-top"><i className="sk w160" /><i className="sk w280 hide-m" /><i className="sk w120" /></div>
+      <div className="sk-body">
+        <i className="sk w40p h12" />
+        <i className="sk w60p h40" />
+        <i className="sk w100p h52" />
+        <div className="sk-grid">
+          {[0, 1, 2].map(i => <i key={i} className="sk h180" />)}
+        </div>
+        <i className="sk w100p h320" />
+      </div>
+    </div>
+  );
+}

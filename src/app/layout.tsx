@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "./animations.css";
 import "./pages.css";
+import "./extras.css";
 import { AppProvider } from "@/context/AppContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { Sprite } from "@/components/Sprite";

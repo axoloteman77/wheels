@@ -48,6 +48,10 @@ export function saveSession(id: string | null) {
   try { if (id) localStorage.setItem(K.session, JSON.stringify(id)); else localStorage.removeItem(K.session); } catch { /* sin acceso */ }
 }
 
+/* Última vez que el usuario abrió las notificaciones */
+export const loadSeen = (uid: string) => read<number>(`ch_seen_${uid}`, 0);
+export const saveSeen = (uid: string, t: number) => write(`ch_seen_${uid}`, t);
+
 export function ago(t: number) {
   const m = Math.max(0, Math.round((Date.now() - t) / 60000));
   if (m < 1) return "hace un momento";

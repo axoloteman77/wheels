@@ -37,9 +37,12 @@ dialog.postdlg{width:min(560px,94vw)}
 /* dashboard */
 .dash{max-width:1180px;margin:0 auto;padding:32px}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:22px 0}
-.kpi{display:grid;gap:6px}
-.kpi b{font:700 36px/1 var(--head)}
-.kpi span{color:var(--mu);font-size:13px}
+.kpi{position:relative;display:grid;gap:6px;overflow:hidden}
+.kpi b{font:700 36px/1 var(--head);margin-top:14px}
+.kpi .kl{color:var(--mu);font-size:13px}
+.kpi .kd{color:var(--grn);font-size:11px}
+.kpi .kic{position:absolute;top:16px;right:16px;display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:var(--s3);color:var(--lav)}
+.kpi::after{content:"";position:absolute;inset:auto -30% -60% auto;width:140px;height:140px;border-radius:50%;background:radial-gradient(closest-side,rgba(107,45,156,.35),transparent);pointer-events:none}
 .panels{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;margin-bottom:16px}
 .dash h3{font-size:17px;margin-bottom:12px}
 .bars{display:grid;gap:6px}
