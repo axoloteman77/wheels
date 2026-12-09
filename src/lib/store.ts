@@ -115,6 +115,26 @@ export async function removePost(id: string): Promise<Result> {
   return error ? errMsg(error) : count === 0 ? "No tienes permiso para eliminarla." : null;
 }
 
+/* ───────── Respect ───────── */
+
+/* Ids de los posts a los que el usuario ya dio Respect */
+export async function listMyRespects(uid: string): Promise<string[]> {
+  const { data, error } = await supabase().from("respects").select("post_id").eq("user_id", uid);
+  if (error) throw error;
+  return (data as { post_id: string }[]).map(r => r.post_id);
+}
+
+export async function giveRespect(uid: string, postId: string): Promise<Result> {
+  const { error } = await supabase().from("respects").insert({ user_id: uid, post_id: postId });
+  // 23505 = ya estaba marcado (p. ej. desde otra pestaña): el resultado es el mismo
+  return error?.code === "23505" ? null : errMsg(error);
+}
+
+export async function removeRespect(uid: string, postId: string): Promise<Result> {
+  const { error } = await supabase().from("respects").delete().eq("user_id", uid).eq("post_id", postId);
+  return errMsg(error);
+}
+
 /* Última vez que el usuario abrió las notificaciones (estado de interfaz, se queda en el navegador) */
 function read<T>(key: string, fallback: T): T {
   try { const raw = localStorage.getItem(key); return raw ? (JSON.parse(raw) as T) : fallback; } catch { return fallback; }

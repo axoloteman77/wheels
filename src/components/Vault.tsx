@@ -44,9 +44,10 @@ function Person({ n, s }: { n: string; s: string }) {
 
 export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
   const { bump, say } = useApp();
-  const { user, deletePost } = useAuth();
+  const { user, deletePost, respected, toggleRespect } = useAuth();
   const [sure, setSure] = useState(false);
-  const [r, setR] = useState(false), [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false);
+  const r = respected.has(p.id);
   const mine = user && (user.id === p.uid || user.role === "admin");
   const handle = p.u.replace(/^@/, "");
   const copy = () => {
@@ -82,8 +83,8 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
       {p.d && !full && <button className="more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Ver menos" : "Ver más detalles"}</button>}
       {p.d && open && <p className="desc">{p.d}</p>}
       <div className="acts-row">
-        <button className={`respect${r ? " on" : ""}`} aria-pressed={r} onClick={e => { setR(!r); spin(e.currentTarget.querySelector(".wheel")); }}>
-          <Wheel c="sm" /><span><b className="cnt"><Odometer value={p.r + (r ? 1 : 0)} /></b><small>Respect</small></span>
+        <button className={`respect${r ? " on" : ""}`} aria-pressed={r} onClick={e => { spin(e.currentTarget.querySelector(".wheel")); toggleRespect(p.id); }}>
+          <Wheel c="sm" /><span><b className="cnt"><Odometer value={p.r} /></b><small>Respect</small></span>
         </button>
         {full
           ? <span className="msg" aria-label={`${p.m} comentarios`}><Icon n="msg" />{p.m}</span>
@@ -97,7 +98,7 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
 
 export default function Vault() {
   const { owned, wish, say } = useApp();
-  const { user, posts, setPostOpen } = useAuth();
+  const { user, posts, respected, setPostOpen } = useAuth();
   const [now] = useState(() => Date.now());
   const [tab, setTab] = useState<"all" | "follow" | "new">("all");
   const [q, setQ] = useState("");
@@ -107,8 +108,9 @@ export default function Vault() {
   const hunt = useRef<HTMLDivElement>(null);
 
   const t = flat(q);
-  // "Para ti": por Respect, pero lo publicado en la última hora sube al principio
-  const score = (p: PostRec) => p.r + (now - p.created < 3600000 ? 1000 : 0);
+  // "Para ti": por Respect, pero lo publicado en la última hora sube al principio.
+  // Sin contar el Respect propio, para que la tarjeta no salte de lugar al tocar el botón.
+  const score = (p: PostRec) => p.r - (respected.has(p.id) ? 1 : 0) + (now - p.created < 3600000 ? 1000 : 0);
   const list = posts
     .filter(p => tab !== "follow" && (!fc || p.c === fc) && (!fs || p.sc === fs)
       && (!t || flat([p.a, p.ti, p.c, p.sc, ...p.tags].join(" ")).includes(t)))
