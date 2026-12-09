@@ -135,6 +135,38 @@ export async function removeRespect(uid: string, postId: string): Promise<Result
   return errMsg(error);
 }
 
+/* ───────── Comentarios ───────── */
+
+export type CommentRec = { id: string; postId: string; uid: string; a: string; u: string; body: string; created: number };
+const COMMENT_SEL = "id, post_id, user_id, body, created_at, author:profiles!comments_user_id_fkey(name, handle)";
+type CommentRow = {
+  id: string; post_id: string; user_id: string; body: string; created_at: string;
+  author: { name: string; handle: string } | null;
+};
+const toComment = (r: CommentRow): CommentRec => ({
+  id: r.id, postId: r.post_id, uid: r.user_id, body: r.body, created: t(r.created_at),
+  a: r.author?.name ?? "Coleccionista", u: `@${r.author?.handle ?? "anon"}`,
+});
+
+/* Comentarios de un post, del más antiguo al más nuevo */
+export async function listComments(postId: string): Promise<CommentRec[]> {
+  const { data, error } = await supabase().from("comments").select(COMMENT_SEL).eq("post_id", postId).order("created_at");
+  if (error) throw error;
+  return (data as unknown as CommentRow[]).map(toComment);
+}
+
+export async function addComment(uid: string, postId: string, body: string): Promise<CommentRec | string> {
+  const { data, error } = await supabase().from("comments").insert({ user_id: uid, post_id: postId, body: body.trim() })
+    .select(COMMENT_SEL).single();
+  if (error) return errMsg(error)!;
+  return toComment(data as unknown as CommentRow);
+}
+
+export async function removeComment(id: string): Promise<Result> {
+  const { error, count } = await supabase().from("comments").delete({ count: "exact" }).eq("id", id);
+  return error ? errMsg(error) : count === 0 ? "No tienes permiso para borrar ese comentario." : null;
+}
+
 /* ───────── Seguir ───────── */
 
 /* Ids de los perfiles que sigue el usuario */

@@ -1,8 +1,100 @@
 "use client";
 import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/context/AuthContext";
+import { useApp } from "@/context/AppContext";
+import { addComment, ago, errMsg, listComments, removeComment, type CommentRec, type PostRec } from "@/lib/store";
 import { Post } from "./Vault";
-import { Icon, Photo } from "./ui";
+import { Avatar, Icon, Photo } from "./ui";
+
+/* Comentarios reales (tabla comments). El contador viene de comments(count) del post. */
+function Comments({ p }: { p: PostRec }) {
+  const { user, bumpComments } = useAuth();
+  const { say } = useApp();
+  const [list, setList] = useState<CommentRec[] | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [body, setBody] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    listComments(p.id)
+      .then(c => { if (live) { setList(c); setFailed(null); } })
+      .catch(e => { if (live) setFailed(errMsg(e) ?? "No se pudieron cargar los comentarios."); });
+    return () => { live = false; };
+  }, [p.id]);
+
+  const send = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user || busy) return;
+    const text = body.trim();
+    if (!text) { setErr("Escribe algo antes de comentar."); return; }
+    setBusy(true); setErr(null);
+    const rec = await addComment(user.id, p.id, text);
+    setBusy(false);
+    if (typeof rec === "string") { setErr(rec); return; }
+    setList(l => [...(l ?? []), rec]);
+    bumpComments(p.id, 1);
+    setBody("");
+  };
+
+  // Optimista: desaparece al instante y vuelve si el servidor dice que no
+  const del = async (c: CommentRec) => {
+    setList(l => l?.filter(x => x.id !== c.id) ?? l);
+    bumpComments(p.id, -1);
+    const e = await removeComment(c.id);
+    if (e) {
+      setList(l => l ? [...l, c].sort((a, b) => a.created - b.created) : l);
+      bumpComments(p.id, 1);
+      say(e);
+    } else say("Comentario borrado.");
+  };
+
+  const admin = user?.role === "admin";
+
+  return (
+    <section className="card" id="comentarios" aria-busy={list === null && !failed}>
+      <h3>Comentarios · {p.m}</h3>
+      {failed ? <p className="err" role="alert">{failed}</p>
+        : list === null ? <div className="minis" aria-label="Cargando comentarios"><span className="sk h40 w100p" /><span className="sk h40 w60p" /></div>
+        : list.length === 0 ? <p className="mu">Nadie ha comentado todavía.{user ? " ¡Sé el primero!" : ""}</p>
+        : (
+          <ul className="toplist cmts">
+            {list.map(c => (
+              <li key={c.id}>
+                <span className="cell-user"><Avatar name={c.a} /></span>
+                <div>
+                  <strong><Link href={`/u/${c.u.replace(/^@/, "")}`}>{c.a}</Link></strong>{" "}
+                  <span className="mu">{ago(c.created)}</span>
+                  <p>{c.body}</p>
+                </div>
+                {user && (c.uid === user.id || admin) ? (
+                  <button className="icon-btn" onClick={() => del(c)} aria-label={`Borrar comentario de ${c.a}`} title="Borrar">
+                    <Icon n="trash" />
+                  </button>
+                ) : <span />}
+              </li>
+            ))}
+          </ul>
+        )}
+      {user ? (
+        <form className="cform" onSubmit={send}>
+          <label className="field">
+            <textarea value={body} maxLength={1000} placeholder="Escribe un comentario…" aria-label="Escribe un comentario"
+              onChange={e => { setBody(e.target.value); if (err) setErr(null); }} aria-invalid={!!err} />
+          </label>
+          {err && <p className="err" role="alert">{err}</p>}
+          <button className="btn primary sm" type="submit" disabled={busy || !body.trim()} aria-busy={busy}>
+            <Icon n="msg" />{busy ? "Enviando…" : "Comentar"}
+          </button>
+        </form>
+      ) : (
+        <p className="mu"><Link className="link" href="/login">Inicia sesión</Link> para comentar.</p>
+      )}
+    </section>
+  );
+}
 
 export default function PostDetail({ id }: { id: string }) {
   const { posts } = useAuth();
@@ -35,10 +127,7 @@ export default function PostDetail({ id }: { id: string }) {
               <div><dt>Respect</dt><dd className="grn">{p.r}</dd></div>
             </dl>
           </section>
-          <section className="card" id="comentarios">
-            <h3>Comentarios · {p.m}</h3>
-            <p className="mu">Los comentarios se podrán leer y escribir cuando conectemos la base de datos.</p>
-          </section>
+          <Comments p={p} />
           {more.length > 0 && (
             <section className="card">
               <div className="chead"><h3>Más de {p.a.split(" ")[0]}</h3><Link className="link" href={`/u/${handle}`}>Ver perfil</Link></div>
