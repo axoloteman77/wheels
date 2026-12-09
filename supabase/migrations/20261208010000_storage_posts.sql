@@ -8,9 +8,11 @@ on conflict (id) do update
       file_size_limit = excluded.file_size_limit,
       allowed_mime_types = excluded.allowed_mime_types;
 
--- Todos leen (el bucket es público, pero la política también cubre list/download por la API)
-create policy "posts storage: todos leen" on storage.objects
-  for select using (bucket_id = 'posts');
+-- Leer por la API (list/download) solo dentro de mi carpeta {user_id}/.
+-- Las fotos se muestran igual a todos con la URL pública: el bucket es público y esa URL no pasa por RLS.
+create policy "posts storage: listar mi carpeta" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'posts' and (storage.foldername(name))[1] = (select auth.uid())::text);
 
 -- Cada usuario sube, cambia o borra solo dentro de su carpeta {user_id}/
 create policy "posts storage: subir en mi carpeta" on storage.objects
