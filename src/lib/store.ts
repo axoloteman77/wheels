@@ -84,6 +84,38 @@ export async function adminDeleteUser(id: string): Promise<Result> {
   return errMsg(error);
 }
 
+/* ───────── Métricas del dashboard (RPC admin_metrics, solo admin) ───────── */
+
+export type Metrics = {
+  users: number; posts: number; respects: number; comments: number;
+  newUsers: number; newPosts: number; activeWeek: number;
+  activity: { day: string; posts: number; users: number }[]; // 14 días, el último es hoy (YYYY-MM-DD)
+  top: { id: string; ti: string; c: string; a: string; score: number }[];
+  channels: { c: string; n: number }[];
+};
+type MetricsRow = {
+  users: number; posts: number; respects: number; comments: number;
+  new_users: number; new_posts: number; active_week: number;
+  activity: { day: string; posts: number; users: number }[] | null;
+  top: { id: string; title: string; channel: string; author: string; score: number }[];
+  channels: { channel: string; n: number }[];
+};
+
+/* Se pasa la zona horaria del navegador para que "hoy" y los días del gráfico sean los del admin */
+export async function adminMetrics(): Promise<Metrics> {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const { data, error } = await supabase().rpc("admin_metrics", { tz });
+  if (error) throw new Error(errMsg(error)!);
+  const r = data as MetricsRow;
+  return {
+    users: r.users, posts: r.posts, respects: r.respects, comments: r.comments,
+    newUsers: r.new_users, newPosts: r.new_posts, activeWeek: r.active_week,
+    activity: r.activity ?? [],
+    top: r.top.map(t => ({ id: t.id, ti: t.title, c: t.channel, a: t.author, score: t.score })),
+    channels: r.channels.map(x => ({ c: x.channel, n: x.n })),
+  };
+}
+
 /* ───────── Publicaciones ───────── */
 
 const POST_SEL = "*, author:profiles!posts_user_id_fkey(name, handle), respects(count), comments(count)";
