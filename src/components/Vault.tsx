@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { CHIPS, FINDS } from "@/data/data";
+import { CHIPS } from "@/data/data";
 import { Avatar, Icon, Photo, Wheel, spin } from "./ui";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
@@ -15,15 +15,16 @@ import { Menu } from "./Menu";
 const flat = (s: string) => s.toLowerCase().replace(/\s+/g, "");
 const pad = (n: number) => String(n).padStart(2, "0");
 
-function Find({ f }: { f: (typeof FINDS)[number] }) {
-  const [on, setOn] = useState(false);
+function Find({ p }: { p: PostRec }) {
+  const { respected, toggleRespect } = useAuth();
+  const on = respected.has(p.id);
   return (
     <article className="find">
-      <Photo name={f.n} h={f.h}><span className="tagpill">Fresh find</span></Photo>
+      <Photo name={p.img} h={p.h} src={p.photo}><span className="tagpill">{p.photo ? "Fresh find" : `${p.r} Respect`}</span></Photo>
       <footer>
-        <div><strong>{f.n}</strong><span className="mu">{f.s}</span></div>
-        <button className={`icon-btn${on ? " grnw" : ""}`} aria-pressed={on} aria-label={`Dar Respect a ${f.n}`}
-          onClick={e => { setOn(!on); spin(e.currentTarget.querySelector(".wheel")); }}><Wheel c="sm" /></button>
+        <div><strong><Link href={`/p/${p.id}`}>{p.ti}</Link></strong><span className="mu">{p.sc}</span></div>
+        <button className={`icon-btn${on ? " grnw" : ""}`} aria-pressed={on} aria-label={`Dar Respect a ${p.ti}`}
+          onClick={e => { spin(e.currentTarget.querySelector(".wheel")); toggleRespect(p.id); }}><Wheel c="sm" /></button>
       </footer>
     </article>
   );
@@ -136,6 +137,11 @@ export default function Vault() {
     })
     .sort((a, b) => b.n - a.n || b.u.created - a.u.created)
     .slice(0, 4);
+  // "Caza del Día": las 5 piezas más recientes con foto; si faltan, se completa con las de más Respect
+  const recent = posts.filter(p => p.photo).sort((a, b) => b.created - a.created).slice(0, 5);
+  const finds = recent.concat(posts.filter(p => !recent.includes(p))
+    .sort((a, b) => (b.r - (respected.has(b.id) ? 1 : 0)) - (a.r - (respected.has(a.id) ? 1 : 0)))
+    .slice(0, 5 - recent.length));
   const step = () => ((hunt.current?.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0) + 16;
 
   return (
@@ -203,19 +209,19 @@ export default function Vault() {
           </div>
         </div>
 
-        <section className="hunt-wrap" aria-labelledby="h-hunt">
+        {finds.length > 0 && <section className="hunt-wrap" aria-labelledby="h-hunt">
           <div className="rail">
             <h2 id="h-hunt">Caza del Día</h2>
             <div className="ctl">
-              <span className="mono">{pad(pg)} — {pad(FINDS.length)}</span>
+              <span className="mono">{pad(pg)} — {pad(finds.length)}</span>
               <button className="icon-btn" aria-label="Anterior" onClick={() => hunt.current?.scrollBy({ left: -step(), behavior: "smooth" })}><Icon n="left" /></button>
               <button className="icon-btn" aria-label="Siguiente" onClick={() => hunt.current?.scrollBy({ left: step(), behavior: "smooth" })}><Icon n="right" /></button>
             </div>
           </div>
           <div className="hunt" ref={hunt} onScroll={e => setPg(Math.round(e.currentTarget.scrollLeft / step()) + 1)}>
-            {FINDS.map(f => <Find key={f.n} f={f} />)}
+            {finds.map(p => <Find key={p.id} p={p} />)}
           </div>
-        </section>
+        </section>}
 
         <div className="cols">
           <section aria-label="Feed">
@@ -250,7 +256,7 @@ export default function Vault() {
             <section className="card guide">
               <h3>Del blíster a la vitrina.</h3>
               <p className="mu">Guías de conservación, fotografía y ese primer wheel swap.</p>
-              <a className="link" href="#">Abrir bitácora<Icon n="right" /></a>
+              <p className="mono">Próximamente</p>
             </section>
           </aside>
         </div>
