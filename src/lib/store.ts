@@ -79,7 +79,7 @@ export async function adminDeleteUser(id: string): Promise<Result> {
 
 /* ───────── Publicaciones ───────── */
 
-const POST_SEL = "*, author:profiles(name, handle), respects(count), comments(count)";
+const POST_SEL = "*, author:profiles!posts_user_id_fkey(name, handle), respects(count), comments(count)";
 type PostRow = {
   id: string; user_id: string | null; author_name: string | null; author_handle: string | null;
   channel: string; scale: string; tags: string[]; title: string; body: string; hue: number; img: string;
