@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "r
 import { useRouter } from "next/navigation";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
-import { resizeImage } from "@/lib/image";
+import { IMAGE_ACCEPT, imageErrorMsg, isImageFile, resizeImage } from "@/lib/image";
 import { Avatar, Icon } from "./ui";
 
 /* Diálogo para editar mi perfil: nombre, usuario y foto (avatar). */
@@ -36,13 +36,13 @@ export function ProfileEdit({ open, onClose }: { open: boolean; onClose: () => v
     const f = e.target.files?.[0];
     e.target.value = "";
     if (!f) return;
-    if (!f.type.startsWith("image/")) { setErr("El archivo debe ser una imagen."); return; }
+    if (!isImageFile(f)) { setErr("El archivo debe ser una imagen (JPG, PNG, WebP o GIF)."); return; }
     setErr(null);
     try {
       const b = await resizeImage(f, 256, 0.85);
       setFile(b);
       setPreview(URL.createObjectURL(b));
-    } catch { setErr("No se pudo leer la imagen."); }
+    } catch (x) { setErr(imageErrorMsg(x)); }
   };
 
   const submit = async (e: FormEvent) => {
@@ -74,7 +74,7 @@ export function ProfileEdit({ open, onClose }: { open: boolean; onClose: () => v
           <div className="avbtns">
             <label className="btn ghost sm">
               <Icon n="image" />{preview ? "Cambiar foto" : "Subir foto"}
-              <input type="file" accept="image/*" onChange={pick} className="sr-only" />
+              <input type="file" accept={IMAGE_ACCEPT} onChange={pick} className="sr-only" />
             </label>
             {preview && (
               <button type="button" className="btn ghost sm" onClick={() => { setFile(null); setPreview(undefined); }}>

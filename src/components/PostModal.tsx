@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent 
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
 import { Icon } from "./ui";
-import { resizeImage } from "@/lib/image";
+import { IMAGE_ACCEPT, imageErrorMsg, isImageFile, resizeImage } from "@/lib/image";
 
 const CHANNELS = ["r/HotWheels", "r/Customs", "r/LEGO", "r/JDM"];
 const SERIES = ["Diecast / 1:64", "Diecast / 1:43", "LEGO Icons / 1:16", "LEGO Technic", "Otro"];
@@ -34,11 +34,12 @@ export function PostModal() {
 
   const pickFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
+    e.target.value = ""; // permite volver a elegir el mismo archivo
     if (!f) return;
-    if (!f.type.startsWith("image/")) { setErr("El archivo debe ser una imagen."); return; }
+    if (!isImageFile(f)) { setErr("El archivo debe ser una imagen (JPG, PNG, WebP o GIF)."); return; }
     setBusy(true);
     setErr(null);
-    try { setFile(await resizeImage(f)); } catch { setErr("No se pudo leer la imagen."); }
+    try { setFile(await resizeImage(f)); } catch (x) { setErr(imageErrorMsg(x)); }
     setBusy(false);
   };
 
@@ -86,8 +87,8 @@ export function PostModal() {
           {preview
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={preview} alt="Vista previa de tu foto" />
-            : <span>{busy ? "Procesando foto…" : "Toca para elegir una foto (opcional)"}</span>}
-          <input type="file" accept="image/*" onChange={pickFile} />
+            : <span>{busy ? "Procesando foto…" : <>Toca para elegir una foto (opcional)<small>JPG, PNG, WebP o GIF animado · máx. 5 MB</small></>}</span>}
+          <input type="file" accept={IMAGE_ACCEPT} onChange={pickFile} />
         </label>
         {err && <p className="err" role="alert">{err}</p>}
         <button className="btn primary" type="submit" disabled={busy} aria-busy={busy}>{busy ? "Publicando…" : "Publicar"}</button>
