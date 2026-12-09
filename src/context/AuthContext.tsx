@@ -1,8 +1,8 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "@/context/AppContext";
 import {
-  adminDeleteUser, createPost, listPosts, listProfiles, onAuth, removePost, signIn, signOut, signUp, errMsg,
+  adminDeleteUser, createPost, giveRespect, listMyRespects, listPosts, listProfiles, onAuth, removePost, removeRespect, signIn, signOut, signUp, errMsg,
   type NewPost, type PostRec, type Result, type UserRec,
 } from "@/lib/store";
 
@@ -15,6 +15,9 @@ type Ctx = {
   addPost: (p: NewPost) => Promise<Result>;
   deletePost: (id: string) => Promise<Result>;
   deleteUser: (id: string) => Promise<Result>;
+  /* Posts a los que el usuario actual ya dio Respect */
+  respected: Set<string>;
+  toggleRespect: (id: string) => Promise<Result>;
   reload: () => Promise<void>;
   postOpen: boolean; setPostOpen: (v: boolean) => void;
 };
@@ -33,27 +36,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loadedFor, setLoadedFor] = useState<string | null | undefined>(undefined);
   const [users, setUsers] = useState<UserRec[]>([]);
   const [posts, setPosts] = useState<PostRec[]>([]);
+  const [respected, setRespected] = useState<Set<string>>(() => new Set());
   const [postOpen, setPostOpen] = useState(false);
+  const pending = useRef(new Set<string>());
 
   useEffect(() => onAuth(setUid), []);
 
-  const fetchAll = useCallback(() => Promise.all([listProfiles(), listPosts()]), []);
+  const fetchAll = useCallback((id: string | null) =>
+    Promise.all([listProfiles(), listPosts(), id ? listMyRespects(id) : Promise.resolve([])]), []);
 
   // Cada vez que cambia la sesión se recargan perfiles y publicaciones
   useEffect(() => {
     if (uid === undefined) return;
     let live = true;
-    fetchAll()
-      .then(([u, p]) => { if (live) { setUsers(u); setPosts(p); } })
+    fetchAll(uid)
+      .then(([u, p, r]) => { if (live) { setUsers(u); setPosts(p); setRespected(new Set(r)); } })
       .catch(e => { if (live) say(`No se pudieron cargar los datos: ${errMsg(e)}`); })
       .finally(() => { if (live) setLoadedFor(uid); });
     return () => { live = false; };
   }, [uid, fetchAll, say]);
 
   const reload = useCallback(async () => {
-    try { const [u, p] = await fetchAll(); setUsers(u); setPosts(p); }
+    try { const [u, p, r] = await fetchAll(uid ?? null); setUsers(u); setPosts(p); setRespected(new Set(r)); }
     catch (e) { say(`No se pudieron cargar los datos: ${errMsg(e as Error)}`); }
-  }, [fetchAll, say]);
+  }, [uid, fetchAll, say]);
 
   const ready = uid !== undefined && loadedFor === uid;
   const user = uid ? users.find(u => u.id === uid) ?? null : null;
@@ -91,6 +97,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return err;
   };
 
+  // Optimista: se marca y se suma al instante; si el servidor falla se deshace
+  const toggleRespect = async (id: string): Promise<Result> => {
+    if (!user) { say("Inicia sesión para dar Respect."); return "Inicia sesión para dar Respect."; }
+    if (pending.current.has(id)) return null; // ignora clics mientras hay uno en curso
+    pending.current.add(id);
+    const on = !respected.has(id);
+    const apply = (v: boolean) => {
+      setRespected(s => { const n = new Set(s); if (v) n.add(id); else n.delete(id); return n; });
+      setPosts(ps => ps.map(p => p.id === id ? { ...p, r: Math.max(0, p.r + (v ? 1 : -1)) } : p));
+    };
+    apply(on);
+    const err = await (on ? giveRespect(user.id, id) : removeRespect(user.id, id));
+    pending.current.delete(id);
+    if (err) { apply(!on); say(err); }
+    return err;
+  };
+
   const deleteUser = async (id: string): Promise<Result> => {
     if (users.find(u => u.id === id)?.role === "admin") return "No se puede eliminar a un admin.";
     const pu = users, pp = posts;
@@ -102,7 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <C.Provider value={{ ready, user, users, posts, login, register, logout, addPost, deletePost, deleteUser, reload, postOpen, setPostOpen }}>
+    <C.Provider value={{ ready, user, users, posts, login, register, logout, addPost, deletePost, deleteUser, respected, toggleRespect, reload, postOpen, setPostOpen }}>
       {children}
     </C.Provider>
   );
