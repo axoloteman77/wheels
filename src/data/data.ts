@@ -13,4 +13,3 @@ export const POSTS = [
   { a: "Lucía Montes", u: "@brickbylu", c: "r/LEGO", t: "hace 42 min", min: 42, sc: "LEGO Icons / 1:16", tags: ["MOC", "LEGO", "1.458 piezas"], ti: "Un clásico, ladrillo a ladrillo.", d: "Montaje del Porsche 911 en naranja con interior completo. Lo más difícil fue alinear el alerón trasero.", r: 186, m: 18, h: 28, f: 1, img: "Porsche 911 Turbo" },
   { a: "Sofía Reyes", u: "@sofi.customs", c: "r/Customs", t: "hace 2 h", min: 120, sc: "Diecast / 1:64", tags: ["Custom", "Datsun"], ti: "Bluebird 510 con franjas rojas.", d: "Calcas hechas en casa y un lavado oscuro para resaltar las líneas de la carrocería.", r: 310, m: 9, h: 350, f: 0, img: "Datsun Bluebird 510" }
 ];
-export const PEOPLE = [["Diego Vega", "JDM · 326 piezas"], ["Lucía Montes", "LEGO · 82 sets"], ["Sofía Reyes", "Customs · 147 piezas"]];

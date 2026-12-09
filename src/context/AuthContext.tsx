@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "@/context/AppContext";
 import {
-  addItem, adminDeleteUser, createPost, itemFromPost, listMyItems, removeItem, giveRespect, listMyRespects, listPosts, listProfiles, onAuth, removePost, removeRespect, signIn, signOut, signUp, errMsg,
+  addItem, adminDeleteUser, follow, listMyFollows, unfollow, createPost, itemFromPost, listMyItems, removeItem, giveRespect, listMyRespects, listPosts, listProfiles, onAuth, removePost, removeRespect, signIn, signOut, signUp, errMsg,
   type ItemRec, type Kind, type NewPost, type PostRec, type Result, type UserRec,
 } from "@/lib/store";
 
@@ -22,6 +22,9 @@ type Ctx = {
   items: ItemRec[]; owned: number; wish: number;
   has: (postId: string, kind: Kind) => boolean;
   toggleItem: (p: PostRec, kind: Kind) => Promise<Result>;
+  /* Perfiles que sigue el usuario actual (follows) */
+  following: Set<string>;
+  toggleFollow: (id: string) => Promise<Result>;
   reload: () => Promise<void>;
   postOpen: boolean; setPostOpen: (v: boolean) => void;
 };
@@ -42,27 +45,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [posts, setPosts] = useState<PostRec[]>([]);
   const [respected, setRespected] = useState<Set<string>>(() => new Set());
   const [items, setItems] = useState<ItemRec[]>([]);
+  const [following, setFollowing] = useState<Set<string>>(() => new Set());
   const [postOpen, setPostOpen] = useState(false);
   const pending = useRef(new Set<string>());
 
   useEffect(() => onAuth(setUid), []);
 
   const fetchAll = useCallback((id: string | null) =>
-    Promise.all([listProfiles(), listPosts(), id ? listMyRespects(id) : Promise.resolve([]), id ? listMyItems(id) : Promise.resolve([])] as const), []);
+    Promise.all([listProfiles(), listPosts(), id ? listMyRespects(id) : Promise.resolve([]), id ? listMyItems(id) : Promise.resolve([]), id ? listMyFollows(id) : Promise.resolve([])] as const), []);
 
   // Cada vez que cambia la sesión se recargan perfiles y publicaciones
   useEffect(() => {
     if (uid === undefined) return;
     let live = true;
     fetchAll(uid)
-      .then(([u, p, r, i]) => { if (live) { setUsers(u); setPosts(p); setRespected(new Set(r)); setItems(i); } })
+      .then(([u, p, r, i, f]) => { if (live) { setUsers(u); setPosts(p); setRespected(new Set(r)); setItems(i); setFollowing(new Set(f)); } })
       .catch(e => { if (live) say(`No se pudieron cargar los datos: ${errMsg(e)}`); })
       .finally(() => { if (live) setLoadedFor(uid); });
     return () => { live = false; };
   }, [uid, fetchAll, say]);
 
   const reload = useCallback(async () => {
-    try { const [u, p, r, i] = await fetchAll(uid ?? null); setUsers(u); setPosts(p); setRespected(new Set(r)); setItems(i); }
+    try { const [u, p, r, i, f] = await fetchAll(uid ?? null); setUsers(u); setPosts(p); setRespected(new Set(r)); setItems(i); setFollowing(new Set(f)); }
     catch (e) { say(`No se pudieron cargar los datos: ${errMsg(e as Error)}`); }
   }, [uid, fetchAll, say]);
 
@@ -148,6 +152,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return err;
   };
 
+  // Optimista: el botón cambia al instante; si el servidor falla se deshace
+  const toggleFollow = async (id: string): Promise<Result> => {
+    if (!user) { const m = "Inicia sesión para seguir a otros coleccionistas."; say(m); return m; }
+    if (id === user.id) return "No puedes seguirte a ti mismo.";
+    const key = `follow:${id}`;
+    if (pending.current.has(key)) return null;
+    pending.current.add(key);
+    const on = !following.has(id);
+    const apply = (v: boolean) => setFollowing(s => { const n = new Set(s); if (v) n.add(id); else n.delete(id); return n; });
+    apply(on);
+    const err = await (on ? follow(user.id, id) : unfollow(user.id, id));
+    pending.current.delete(key);
+    if (err) { apply(!on); say(err); }
+    return err;
+  };
+
   const deleteUser = async (id: string): Promise<Result> => {
     if (users.find(u => u.id === id)?.role === "admin") return "No se puede eliminar a un admin.";
     const pu = users, pp = posts;
@@ -159,7 +179,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <C.Provider value={{ ready, user, users, posts, login, register, logout, addPost, deletePost, deleteUser, respected, toggleRespect, items, owned, wish, has, toggleItem, reload, postOpen, setPostOpen }}>
+    <C.Provider value={{ ready, user, users, posts, login, register, logout, addPost, deletePost, deleteUser, respected, toggleRespect, items, owned, wish, has, toggleItem, following, toggleFollow, reload, postOpen, setPostOpen }}>
       {children}
     </C.Provider>
   );

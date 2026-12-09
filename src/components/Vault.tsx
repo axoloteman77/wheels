@@ -1,11 +1,11 @@
 "use client";
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { CHIPS, FINDS, PEOPLE } from "@/data/data";
+import { CHIPS, FINDS } from "@/data/data";
 import { Avatar, Icon, Photo, Wheel, spin } from "./ui";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
-import { ago, type PostRec } from "@/lib/store";
+import { ago, type PostRec, type UserRec } from "@/lib/store";
 import { Odometer } from "./Odometer";
 import { Magnetic } from "./Magnetic";
 import { SplitText } from "./SplitText";
@@ -29,13 +29,15 @@ function Find({ f }: { f: (typeof FINDS)[number] }) {
   );
 }
 
-function Person({ n, s }: { n: string; s: string }) {
-  const [on, setOn] = useState(false);
+function Person({ u, s, onFollow }: { u: UserRec; s: string; onFollow: () => void }) {
+  const { following, toggleFollow } = useAuth();
+  const on = following.has(u.id);
   return (
     <li>
-      <Avatar name={n} />
-      <div><strong>{n}</strong><span className="mu">{s}</span></div>
-      <button className={`sq${on ? " on" : ""}`} aria-pressed={on} aria-label={`Seguir a ${n}`} data-tip={on ? "Siguiendo" : "Seguir"} onClick={() => setOn(!on)}>
+      <Avatar name={u.name} />
+      <div><strong><Link href={`/u/${u.handle}`}>{u.name}</Link></strong><span className="mu">{s}</span></div>
+      <button className={`sq${on ? " on" : ""}`} aria-pressed={on} aria-label={`Seguir a ${u.name}`} data-tip={on ? "Siguiendo" : "Seguir"}
+        onClick={() => { onFollow(); toggleFollow(u.id); }}>
         <Icon n={on ? "check" : "plus"} />
       </button>
     </li>
@@ -98,7 +100,7 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
 
 export default function Vault() {
   const { say } = useApp();
-  const { user, posts, respected, setPostOpen, owned, wish } = useAuth();
+  const { user, users, posts, respected, setPostOpen, owned, wish, following } = useAuth();
   const [now] = useState(() => Date.now());
   const [tab, setTab] = useState<"all" | "follow" | "new">("all");
   const [q, setQ] = useState("");
@@ -106,13 +108,15 @@ export default function Vault() {
   const [fOpen, setFOpen] = useState(false);
   const [fc, setFc] = useState(""), [fs, setFs] = useState("");
   const hunt = useRef<HTMLDivElement>(null);
+  // Perfiles tocados en esta visita: siguen en la lista aunque ya los sigas, para que no salten al hacer clic
+  const [touched, setTouched] = useState<Set<string>>(() => new Set());
 
   const t = flat(q);
   // "Para ti": por Respect, pero lo publicado en la última hora sube al principio.
   // Sin contar el Respect propio, para que la tarjeta no salte de lugar al tocar el botón.
   const score = (p: PostRec) => p.r - (respected.has(p.id) ? 1 : 0) + (now - p.created < 3600000 ? 1000 : 0);
   const list = posts
-    .filter(p => tab !== "follow" && (!fc || p.c === fc) && (!fs || p.sc === fs)
+    .filter(p => (tab !== "follow" || following.has(p.uid)) && (!fc || p.c === fc) && (!fs || p.sc === fs)
       && (!t || flat([p.a, p.ti, p.c, p.sc, ...p.tags].join(" ")).includes(t)))
     .sort(tab === "new" ? (a, b) => b.created - a.created : (a, b) => score(b) - score(a));
 
@@ -121,6 +125,17 @@ export default function Vault() {
     .sort((a, b) => b[1] - a[1]);
   const channels = count("c"), scales = count("sc");
   const nf = (fc ? 1 : 0) + (fs ? 1 : 0);
+  // "Gente de tu escala": perfiles reales (menos yo y los que ya sigo), primero los que más publican
+  const byUser = posts.reduce<Record<string, PostRec[]>>((m, p) => { (m[p.uid] ??= []).push(p); return m; }, {});
+  const people = users
+    .filter(u => u.id !== user?.id && (!following.has(u.id) || touched.has(u.id)))
+    .map(u => {
+      const ps = byUser[u.id] ?? [];
+      const top = Object.entries(ps.reduce<Record<string, number>>((m, p) => { m[p.c] = (m[p.c] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1])[0]?.[0];
+      return { u, n: ps.length, s: `${top ? `${top} · ` : ""}${ps.length} publicaci${ps.length === 1 ? "ón" : "ones"}` };
+    })
+    .sort((a, b) => b.n - a.n || b.u.created - a.u.created)
+    .slice(0, 4);
   const step = () => ((hunt.current?.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0) + 16;
 
   return (
@@ -209,7 +224,10 @@ export default function Vault() {
                 <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>{l}</button>
               ))}
             </div>
-            {list.length ? list.map(p => <Post key={p.id} p={p} />) : <p className="empty">{q ? <>No hay piezas para «{q}».</> : "No hay piezas con estos filtros."} Prueba con otro modelo o serie.</p>}
+            {list.length ? list.map(p => <Post key={p.id} p={p} />)
+              : tab === "follow" && !following.size ? <p className="empty">Todavía no sigues a nadie. Encuentra coleccionistas en «Gente de tu escala».</p>
+              : tab === "follow" && !q && !nf ? <p className="empty">La gente que sigues todavía no publicó nada.</p>
+              : <p className="empty">{q ? <>No hay piezas para «{q}».</> : "No hay piezas con estos filtros."} Prueba con otro modelo o serie.</p>}
             <p className="mono end">Siempre hay una pieza más.</p>
           </section>
 
@@ -225,7 +243,9 @@ export default function Vault() {
             </section>
             <section className="card">
               <h3>Gente de tu escala</h3>
-              <ul className="sugg">{PEOPLE.map(([n, s]) => <Person key={n} n={n} s={s} />)}</ul>
+              {people.length
+                ? <ul className="sugg">{people.map(({ u, s }) => <Person key={u.id} u={u} s={s} onFollow={() => setTouched(t => t.has(u.id) ? t : new Set(t).add(u.id))} />)}</ul>
+                : <p className="mu">Ya sigues a todos. Cuando llegue gente nueva aparecerá aquí.</p>}
             </section>
             <section className="card guide">
               <h3>Del blíster a la vitrina.</h3>

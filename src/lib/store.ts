@@ -135,6 +135,38 @@ export async function removeRespect(uid: string, postId: string): Promise<Result
   return errMsg(error);
 }
 
+/* ───────── Seguir ───────── */
+
+/* Ids de los perfiles que sigue el usuario */
+export async function listMyFollows(uid: string): Promise<string[]> {
+  const { data, error } = await supabase().from("follows").select("following_id").eq("follower_id", uid);
+  if (error) throw error;
+  return (data as { following_id: string }[]).map(r => r.following_id);
+}
+
+export async function follow(uid: string, target: string): Promise<Result> {
+  const { error } = await supabase().from("follows").insert({ follower_id: uid, following_id: target });
+  // 23505 = ya lo seguía (p. ej. desde otra pestaña): el resultado es el mismo
+  return error?.code === "23505" ? null : errMsg(error);
+}
+
+export async function unfollow(uid: string, target: string): Promise<Result> {
+  const { error } = await supabase().from("follows").delete().eq("follower_id", uid).eq("following_id", target);
+  return errMsg(error);
+}
+
+/* Seguidores y seguidos de un perfil. Los seguidores no cuentan a `viewer`:
+   la interfaz suma el follow propio desde el estado optimista. */
+export async function followCounts(id: string, viewer: string | null): Promise<{ followers: number; following: number }> {
+  const db = supabase();
+  let fq = db.from("follows").select("*", { count: "exact", head: true }).eq("following_id", id);
+  if (viewer) fq = fq.neq("follower_id", viewer);
+  const [a, b] = await Promise.all([fq, db.from("follows").select("*", { count: "exact", head: true }).eq("follower_id", id)]);
+  if (a.error) throw a.error;
+  if (b.error) throw b.error;
+  return { followers: a.count ?? 0, following: b.count ?? 0 };
+}
+
 /* ───────── Colección (lo tengo / wishlist) ───────── */
 
 export type Kind = "owned" | "wishlist";
