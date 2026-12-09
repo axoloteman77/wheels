@@ -109,17 +109,47 @@ export async function listPosts(): Promise<PostRec[]> {
   return (data as unknown as PostRow[]).map(toPost);
 }
 
-export async function createPost(uid: string, p: NewPost): Promise<PostRec | string> {
+/* ───────── Fotos en Storage ─────────
+   Bucket público "posts", ruta {user_id}/{post_id}.jpg; posts.photo guarda la URL pública.
+   Las fotos viejas siguen en posts.photo como base64 (data:...) y se muestran igual. */
+const BUCKET = "posts";
+const PUB = `/storage/v1/object/public/${BUCKET}/`;
+
+/* Ruta dentro del bucket a partir de la URL pública (null si es base64 u otra URL) */
+function photoPath(photo: string | null | undefined): string | null {
+  const i = photo?.indexOf(PUB) ?? -1;
+  return i < 0 ? null : decodeURIComponent(photo!.slice(i + PUB.length).split("?")[0]);
+}
+
+export async function createPost(uid: string, p: NewPost, file?: Blob): Promise<PostRec | string> {
+  const id = crypto.randomUUID();
+  let photo = p.photo ?? null;
+  let path: string | null = null;
+  if (file) {
+    path = `${uid}/${id}.jpg`;
+    const up = await supabase().storage.from(BUCKET).upload(path, file, { contentType: "image/jpeg", upsert: false });
+    if (up.error) return /exceeded|too large/i.test(up.error.message) ? "La foto pesa demasiado." : errMsg(up.error)!;
+    photo = supabase().storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  }
   const { data, error } = await supabase().from("posts").insert({
-    user_id: uid, channel: p.c, scale: p.sc, tags: p.tags, title: p.ti, body: p.d, hue: p.h, img: p.img, photo: p.photo ?? null,
+    id, user_id: uid, channel: p.c, scale: p.sc, tags: p.tags, title: p.ti, body: p.d, hue: p.h, img: p.img, photo,
   }).select(POST_SEL).single();
-  if (error) return errMsg(error)!;
+  if (error) {
+    // Sin post no tiene sentido dejar la foto huérfana
+    if (path) await supabase().storage.from(BUCKET).remove([path]);
+    return errMsg(error)!;
+  }
   return toPost(data as unknown as PostRow);
 }
 
 export async function removePost(id: string): Promise<Result> {
-  const { error, count } = await supabase().from("posts").delete({ count: "exact" }).eq("id", id);
-  return error ? errMsg(error) : count === 0 ? "No tienes permiso para eliminarla." : null;
+  const { data, error } = await supabase().from("posts").delete().eq("id", id).select("photo");
+  if (error) return errMsg(error);
+  if (!data.length) return "No tienes permiso para eliminarla.";
+  // El post ya no existe: si su foto estaba en Storage, se borra (si falla queda huérfana, no es un error para el usuario)
+  const path = photoPath((data[0] as { photo: string | null }).photo);
+  if (path) await supabase().storage.from(BUCKET).remove([path]);
+  return null;
 }
 
 /* ───────── Respect ───────── */

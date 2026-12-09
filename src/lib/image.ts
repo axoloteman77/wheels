@@ -1,5 +1,5 @@
-/* Reduce la foto antes de guardarla en localStorage (límite aprox. 5 MB en total). */
-export function resizeImage(file: File, max = 960, quality = 0.78): Promise<string> {
+/* Reduce la foto a JPEG (lado mayor ≤ max) antes de subirla a Storage. */
+export function resizeImage(file: File, max = 960, quality = 0.78): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
@@ -12,7 +12,7 @@ export function resizeImage(file: File, max = 960, quality = 0.78): Promise<stri
       URL.revokeObjectURL(url);
       if (!g) return reject(new Error("canvas"));
       g.drawImage(img, 0, 0, c.width, c.height);
-      resolve(c.toDataURL("image/jpeg", quality));
+      c.toBlob(b => (b ? resolve(b) : reject(new Error("blob"))), "image/jpeg", quality);
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("img")); };
     img.src = url;

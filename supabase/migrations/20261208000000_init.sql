@@ -94,7 +94,7 @@ create table public.posts (
   body          text not null default '' check (char_length(body) <= 2000),
   hue           int not null default 0,
   img           text not null default '',
-  photo         text, -- por ahora la foto reducida en base64; luego pasa a Storage
+  photo         text, -- URL pública en Storage (bucket posts); las fotos viejas son base64
   created_at    timestamptz not null default now()
 );
 create index posts_created_idx on public.posts (created_at desc);

@@ -49,14 +49,14 @@ src/data/data.ts    datos de ejemplo (FINDS, PIECES, PEOPLE, CHIPS, POSTS semill
 - **Auth**: Supabase Auth con email y contraseña. La tabla `profiles` se crea con un trigger al registrarse. El admin se asigna por SQL (`role = 'admin'`) y borra usuarios con la RPC `admin_delete_user`.
 - **`src/proxy.ts`** refresca la sesión y protege en el servidor `/garage` (pide sesión) y `/dashboard` (pide admin).
 - **Tablas con RLS**: `posts`, `respects`, `comments`, `follows` y `collection_items`. Respect, "¿Lo tienes?"/"¿Lo buscas?" y seguir ya persisten (con update optimista).
+- **Storage**: bucket público `posts`, rutas `{user_id}/{post_id}.jpg`. `resizeImage` devuelve un Blob JPEG, `createPost` lo sube y guarda la URL pública en `posts.photo`; `removePost` borra también la foto. Las fotos viejas en base64 se siguen mostrando. La política de lectura de Storage es solo "listar mi carpeta" (la URL pública no pasa por RLS).
 - Los posts se leen con `author:profiles!posts_user_id_fkey(name, handle)`: la relación tiene que ser explícita.
 - Hecho en lo visual: KPIs y gráficos del dashboard, menú "···" en posts, filtros, campana, `/p/[id]`, `/u/[handle]`, skeleton de carga.
 
 ## Hacia dónde vamos
 
-1. **Storage**: bucket `posts` con rutas `{user_id}/{post_id}.jpg` (hoy `photo` es base64 en la tabla). Mantener `resizeImage` antes de subir.
-2. **Métricas del dashboard en SQL**: vistas o RPC solo para admin (registros y posts por día, usuarios activos, engagement, top posts, top coleccionistas, posts por canal).
-3. **Interfaz**:
+1. **Métricas del dashboard en SQL**: vistas o RPC solo para admin (registros y posts por día, usuarios activos, engagement, top posts, top coleccionistas, posts por canal).
+2. **Interfaz**:
    - Comentarios reales en `/p/[id]` (la tabla `comments` ya existe).
    - Notificaciones reales (respect, comentarios, seguidores).
    - Editar el perfil.

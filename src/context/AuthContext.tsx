@@ -12,7 +12,7 @@ type Ctx = {
   /* "confirm" = la cuenta se creó pero hay que confirmar el correo */
   register: (name: string, handle: string, email: string, pass: string) => Promise<Result | "confirm">;
   logout: () => Promise<void>;
-  addPost: (p: NewPost) => Promise<Result>;
+  addPost: (p: NewPost, file?: Blob) => Promise<Result>;
   deletePost: (id: string) => Promise<Result>;
   deleteUser: (id: string) => Promise<Result>;
   /* Posts a los que el usuario actual ya dio Respect */
@@ -104,9 +104,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => { await signOut(); };
 
-  const addPost = async (d: NewPost): Promise<Result> => {
+  const addPost = async (d: NewPost, file?: Blob): Promise<Result> => {
     if (!user) return "Inicia sesión para publicar.";
-    const rec = await createPost(user.id, d);
+    const rec = await createPost(user.id, d, file);
     if (typeof rec === "string") return rec;
     setPosts(ps => [rec, ...ps]);
     return null;

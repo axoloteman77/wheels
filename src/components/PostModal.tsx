@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
 import { Icon } from "./ui";
@@ -18,7 +18,10 @@ export function PostModal() {
   const [c, setC] = useState(CHANNELS[0]);
   const [sc, setSc] = useState(SERIES[0]);
   const [tags, setTags] = useState("");
-  const [photo, setPhoto] = useState<string | undefined>();
+  const [file, setFile] = useState<Blob | undefined>();
+  // Vista previa local de la foto ya reducida; la URL se libera al cambiarla o cerrar
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : undefined), [file]);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -35,7 +38,7 @@ export function PostModal() {
     if (!f.type.startsWith("image/")) { setErr("El archivo debe ser una imagen."); return; }
     setBusy(true);
     setErr(null);
-    try { setPhoto(await resizeImage(f)); } catch { setErr("No se pudo leer la imagen."); }
+    try { setFile(await resizeImage(f)); } catch { setErr("No se pudo leer la imagen."); }
     setBusy(false);
   };
 
@@ -45,11 +48,11 @@ export function PostModal() {
     if (ti.trim().length < 3) { setErr("Escribe un título de al menos 3 caracteres."); return; }
     const tg = tags.split(",").map(t => t.replace(/^#/, "").trim()).filter(Boolean).slice(0, 4);
     setBusy(true);
-    const res = await addPost({ ti: ti.trim(), d: d.trim(), c, sc, tags: tg.length ? tg : ["Hallazgo"], h: hue(ti), img: ti.trim(), photo });
+    const res = await addPost({ ti: ti.trim(), d: d.trim(), c, sc, tags: tg.length ? tg : ["Hallazgo"], h: hue(ti), img: ti.trim() }, file);
     setBusy(false);
     if (res) { setErr(res); return; }
     say("Publicación subida.");
-    setTi(""); setD(""); setTags(""); setPhoto(undefined); setErr(null);
+    setTi(""); setD(""); setTags(""); setFile(undefined); setErr(null);
     setPostOpen(false);
   };
 
@@ -80,9 +83,9 @@ export function PostModal() {
           <input value={tags} onChange={e => setTags(e.target.value)} placeholder="Custom, JDM, Hot Wheels" />
         </label>
         <label className="drop">
-          {photo
+          {preview
             // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={photo} alt="Vista previa de tu foto" />
+            ? <img src={preview} alt="Vista previa de tu foto" />
             : <span>{busy ? "Procesando foto…" : "Toca para elegir una foto (opcional)"}</span>}
           <input type="file" accept="image/*" onChange={pickFile} />
         </label>
