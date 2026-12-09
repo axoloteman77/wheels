@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { PIECES } from "@/data/data";
 import { Avatar, Icon, Photo } from "./ui";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
@@ -10,12 +9,14 @@ import { Magnetic } from "./Magnetic";
 import { SplitText } from "./SplitText";
 
 export default function Garage() {
-  const { owned, wish, setShareOpen } = useApp();
-  const { user, posts, setPostOpen } = useAuth();
+  const { setShareOpen } = useApp();
+  const { user, posts, setPostOpen, items, owned, wish } = useAuth();
   const [tab, setTab] = useState<"own" | "wish" | "posts">("own");
   const mine = posts.filter(p => p.uid === user?.id).sort((a, b) => b.created - a.created);
   const respect = mine.reduce((s, p) => s + p.r, 0);
-  const list = PIECES.filter(p => (tab === "own" ? !p.w : tab === "wish" ? !!p.w : false));
+  const list = tab === "posts" ? [] : items.filter(i => i.kind === (tab === "own" ? "owned" : "wishlist"));
+  // Las fotos en base64 no se copian a la pieza: se leen del post si todavía existe
+  const photo = (i: (typeof items)[number]) => i.img || posts.find(p => p.id === i.postId)?.photo;
 
   return (
     <section className="view garage on">
@@ -59,13 +60,20 @@ export default function Garage() {
               <p>Todavía no compartiste ningún hallazgo.</p>
               <button className="btn primary" onClick={() => setPostOpen(true)}><Icon n="plus" />Compartir el primero</button>
             </div>
-          )) : list.length ? list.map(p => (
-            <article key={p.n} className="card piece">
-              <Photo name={p.n} h={p.h} />
-              <div><strong>{p.n}</strong><span className="mu">{p.m}</span></div>
-              <footer><span className={`tag${/Custom|MOC/.test(p.e) ? " org" : ""}`}>{p.e}</span></footer>
-            </article>
-          )) : <p className="empty" style={{ gridColumn: "1/-1" }}>Nada por aquí todavía.</p>}
+          )) : list.length ? list.map(i => {
+            const body = <>
+              <Photo name={i.name} h={i.h} src={photo(i)} />
+              <div><strong>{i.name}</strong><span className="mu">{i.meta}</span></div>
+              {i.state && <footer><span className={`tag${/Custom|MOC/.test(i.state) ? " org" : ""}`}>{i.state}</span></footer>}
+            </>;
+            return i.postId
+              ? <Link key={i.id} href={`/p/${i.postId}`} className="card piece">{body}</Link>
+              : <article key={i.id} className="card piece">{body}</article>;
+          }) : (
+            <p className="empty" style={{ gridColumn: "1/-1" }}>
+              {tab === "own" ? "Todavía no marcaste ninguna pieza. Toca «¿Lo tienes?» en un post del Vault." : "Tu wishlist está vacía. Toca «¿Lo buscas?» en un post del Vault."}
+            </p>
+          )}
         </div>
       </div>
     </section>

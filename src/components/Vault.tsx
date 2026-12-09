@@ -43,8 +43,8 @@ function Person({ n, s }: { n: string; s: string }) {
 }
 
 export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
-  const { bump, say } = useApp();
-  const { user, deletePost, respected, toggleRespect } = useAuth();
+  const { say } = useApp();
+  const { user, deletePost, respected, toggleRespect, has, toggleItem } = useAuth();
   const [sure, setSure] = useState(false);
   const [open, setOpen] = useState(false);
   const r = respected.has(p.id);
@@ -55,7 +55,7 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
     (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject())
       .then(() => say("Enlace copiado."), () => say("No se pudo copiar el enlace."));
   };
-  const [own, setOwn] = useState(false), [wl, setWl] = useState(false);
+  const own = has(p.id, "owned"), wl = has(p.id, "wishlist");
   return (
     <article className="card post">
       <header>
@@ -89,16 +89,16 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
         {full
           ? <span className="msg" aria-label={`${p.m} comentarios`}><Icon n="msg" />{p.m}</span>
           : <Link className="msg" href={`/p/${p.id}#comentarios`} aria-label={`${p.m} comentarios`}><Icon n="msg" />{p.m}</Link>}
-        <button className={`sq${own ? " on" : ""}`} aria-pressed={own} aria-label="Marcar como tengo" data-tip="¿Lo tienes?" onClick={e => { const on = !own; setOwn(on); if (on) flyToGarage(e.currentTarget, () => bump("owned", 1)); else bump("owned", -1); }}><Icon n="check" /></button>
-        <button className={`sq wl${wl ? " on" : ""}`} aria-pressed={wl} aria-label="Guardar en wishlist" data-tip="¿Lo buscas?" onClick={() => { setWl(!wl); bump("wish", wl ? -1 : 1); }}><Icon n="bookmark" /></button>
+        <button className={`sq${own ? " on" : ""}`} aria-pressed={own} aria-label="Marcar como tengo" data-tip="¿Lo tienes?" onClick={e => { if (!own && user) flyToGarage(e.currentTarget, () => {}); toggleItem(p, "owned"); }}><Icon n="check" /></button>
+        <button className={`sq wl${wl ? " on" : ""}`} aria-pressed={wl} aria-label="Guardar en wishlist" data-tip="¿Lo buscas?" onClick={() => toggleItem(p, "wishlist")}><Icon n="bookmark" /></button>
       </div>
     </article>
   );
 }
 
 export default function Vault() {
-  const { owned, wish, say } = useApp();
-  const { user, posts, respected, setPostOpen } = useAuth();
+  const { say } = useApp();
+  const { user, posts, respected, setPostOpen, owned, wish } = useAuth();
   const [now] = useState(() => Date.now());
   const [tab, setTab] = useState<"all" | "follow" | "new">("all");
   const [q, setQ] = useState("");

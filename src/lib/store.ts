@@ -135,6 +135,47 @@ export async function removeRespect(uid: string, postId: string): Promise<Result
   return errMsg(error);
 }
 
+/* ───────── Colección (lo tengo / wishlist) ───────── */
+
+export type Kind = "owned" | "wishlist";
+/* Pieza de la colección. name/meta/state/hue/img son una copia del post: la pieza sigue aunque el post se borre */
+export type ItemRec = {
+  id: string; kind: Kind; postId: string | null; name: string; meta: string; state: string; h: number; img: string; created: number;
+};
+type ItemRow = {
+  id: string; kind: Kind; post_id: string | null; name: string; meta: string; state: string; hue: number; img: string; created_at: string;
+};
+const toItem = (r: ItemRow): ItemRec => ({
+  id: r.id, kind: r.kind, postId: r.post_id, name: r.name, meta: r.meta, state: r.state, h: r.hue, img: r.img, created: t(r.created_at),
+});
+
+/* Copia de un post como pieza de colección (sin id ni fecha, que pone la base) */
+export const itemFromPost = (p: PostRec, kind: Kind): Omit<ItemRec, "id" | "created"> => ({
+  kind, postId: p.id, name: (p.img || p.ti).slice(0, 120), meta: p.sc, state: p.tags[0] ?? "", h: p.h,
+  // Solo URLs: una foto en base64 se lee del post para no duplicarla
+  img: p.photo && /^https?:/.test(p.photo) ? p.photo : "",
+});
+
+export async function listMyItems(uid: string): Promise<ItemRec[]> {
+  const { data, error } = await supabase().from("collection_items").select("*").eq("user_id", uid).order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data as ItemRow[]).map(toItem);
+}
+
+export async function addItem(uid: string, it: Omit<ItemRec, "id" | "created">): Promise<ItemRec | string> {
+  // upsert: si ya estaba (p. ej. desde otra pestaña) devuelve la fila existente en vez de fallar
+  const { data, error } = await supabase().from("collection_items").upsert({
+    user_id: uid, kind: it.kind, post_id: it.postId, name: it.name, meta: it.meta, state: it.state, hue: it.h, img: it.img,
+  }, { onConflict: "user_id,post_id,kind" }).select().single();
+  if (error) return errMsg(error)!;
+  return toItem(data as ItemRow);
+}
+
+export async function removeItem(uid: string, postId: string, kind: Kind): Promise<Result> {
+  const { error } = await supabase().from("collection_items").delete().eq("user_id", uid).eq("post_id", postId).eq("kind", kind);
+  return errMsg(error);
+}
+
 /* Última vez que el usuario abrió las notificaciones (estado de interfaz, se queda en el navegador) */
 function read<T>(key: string, fallback: T): T {
   try { const raw = localStorage.getItem(key); return raw ? (JSON.parse(raw) as T) : fallback; } catch { return fallback; }

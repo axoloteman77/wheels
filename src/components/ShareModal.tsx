@@ -8,8 +8,8 @@ import { Magnetic } from "./Magnetic";
 import { SplitText } from "./SplitText";
 
 export function ShareModal() {
-  const { owned, wish, shareOpen, setShareOpen, say } = useApp();
-  const { user } = useAuth();
+  const { shareOpen, setShareOpen, say } = useApp();
+  const { user, owned, wish } = useAuth();
   const name = user?.name ?? "Coleccionista";
   const ref = useRef<HTMLDialogElement>(null);
   const card = useRef<HTMLElement>(null);
