@@ -23,6 +23,8 @@ export function errMsg(e: { message?: string; code?: string } | null | undefined
   if (/Email not confirmed/i.test(m)) return "Confirma tu correo antes de entrar (revisa tu bandeja).";
   if (/already registered|already been registered/i.test(m)) return "Ya hay una cuenta con ese correo.";
   if (/Password should be/i.test(m)) return "La contraseña debe tener al menos 6 caracteres.";
+  if (/should be different from the old/i.test(m) || e.code === "same_password") return "La nueva contraseña tiene que ser distinta de la anterior.";
+  if (/Auth session missing|session_not_found/i.test(m)) return "El enlace expiró o ya se usó. Pide uno nuevo desde Iniciar sesión.";
   if (/rate limit/i.test(m)) return "Demasiados intentos. Espera un momento y prueba otra vez.";
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Sin conexión con el servidor. Revisa tu internet.";
   if (e.code === "23505") return "Eso ya existe.";
@@ -46,13 +48,30 @@ export async function signIn(email: string, pass: string): Promise<Result> {
 export async function signUp(name: string, handle: string, email: string, pass: string): Promise<Result | "confirm"> {
   if (await handleTaken(handle)) return "Ese usuario ya existe.";
   const { data, error } = await supabase().auth.signUp({
-    email: email.trim(), password: pass, options: { data: { name, handle } },
+    email: email.trim(), password: pass,
+    options: { data: { name, handle }, emailRedirectTo: `${location.origin}/` },
   });
   if (error) return /Database error/i.test(error.message) ? "Ese usuario ya existe." : errMsg(error);
   return data.session ? null : "confirm";
 }
 
 export async function signOut() { await supabase().auth.signOut(); }
+
+/* Envía el correo para restablecer la contraseña. Solo devuelve errores de red o de límite:
+   nunca dice si la cuenta existe (Supabase tampoco lo revela). */
+export async function requestPasswordReset(email: string): Promise<Result> {
+  const { error } = await supabase().auth.resetPasswordForEmail(email.trim(), {
+    redirectTo: `${location.origin}/auth/reset`,
+  });
+  if (!error) return null;
+  return /rate limit|Failed to fetch|NetworkError|Load failed/i.test(error.message) ? errMsg(error) : null;
+}
+
+/* Cambia la contraseña del usuario con sesión (la de recuperación que abre /auth/confirm) */
+export async function updatePassword(pass: string): Promise<Result> {
+  const { error } = await supabase().auth.updateUser({ password: pass });
+  return errMsg(error);
+}
 
 export async function handleTaken(h: string) {
   const { data } = await supabase().from("profiles").select("id").eq("handle", h).maybeSingle();
