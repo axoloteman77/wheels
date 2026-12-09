@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { OG_SIZE, OgCard } from "@/lib/og/card";
-import { clip, ogPost } from "@/lib/og/data";
+import { clip, ogPhoto, ogPost } from "@/lib/og/data";
 
 export const alt = "Publicación en CollectorHub";
 export const size = OG_SIZE;
@@ -10,7 +10,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const { id } = await params;
   const p = await ogPost(decodeURIComponent(id));
   return new ImageResponse(
-    p ? <OgCard kicker={`${p.channel} · ${p.scale}`} title={clip(p.title, 70)} sub={`por ${p.author} · @${p.handle}`} photo={p.photo} hue={p.hue} />
+    p ? <OgCard kicker={`${p.channel} · ${p.scale}`} title={clip(p.title, 70)} sub={`por ${p.author} · @${p.handle}`} photo={ogPhoto(p.photo)} hue={p.hue} />
       : <OgCard kicker="Publicación" title="Un hallazgo en CollectorHub" sub="La red de coleccionistas" />,
     size,
   );

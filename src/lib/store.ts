@@ -1,6 +1,7 @@
 /* ÚNICA capa de datos: Supabase (Auth + Postgres con RLS).
    Los componentes no hablan con Supabase directamente: todo pasa por aquí o por AuthContext. */
 import { supabase } from "@/lib/supabase/client";
+import { storedType } from "@/lib/image";
 
 export type Role = "admin" | "user";
 export type UserRec = { id: string; name: string; handle: string; role: Role; created: number; avatar?: string; pub: boolean };
@@ -25,6 +26,9 @@ export function errMsg(e: { message?: string; code?: string } | null | undefined
   if (/Password should be/i.test(m)) return "La contraseña debe tener al menos 6 caracteres.";
   if (/should be different from the old/i.test(m) || e.code === "same_password") return "La nueva contraseña tiene que ser distinta de la anterior.";
   if (/Auth session missing|session_not_found/i.test(m)) return "El enlace expiró o ya se usó. Pide uno nuevo desde Iniciar sesión.";
+  if (/Bucket not found/i.test(m)) return "Falta configurar el almacenamiento de fotos en Supabase (migración de Storage).";
+  if (/mime type|not supported|invalid_mime/i.test(m)) return "Ese formato de imagen no está permitido. Usa JPG, PNG, WebP o GIF.";
+  if (/exceeded|too large|payload/i.test(m)) return "La foto pesa demasiado (máximo 5 MB).";
   if (/rate limit/i.test(m)) return "Demasiados intentos. Espera un momento y prueba otra vez.";
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Sin conexión con el servidor. Revisa tu internet.";
   if (e.code === "23505") return "Eso ya existe.";
@@ -97,9 +101,12 @@ export async function listProfiles(): Promise<UserRec[]> {
 export async function updateProfile(uid: string, d: { name: string; handle: string; avatar?: Blob | null }): Promise<Partial<UserRec> | string> {
   const patch: { name: string; handle: string; avatar_url?: string | null } = { name: d.name, handle: d.handle };
   if (d.avatar) {
-    const path = `${uid}/avatar.jpg`;
-    const up = await supabase().storage.from("posts").upload(path, d.avatar, { contentType: "image/jpeg", upsert: true });
-    if (up.error) return /exceeded|too large/i.test(up.error.message) ? "La foto pesa demasiado." : errMsg(up.error)!;
+    const { ext, type } = storedType(d.avatar);
+    const path = `${uid}/avatar.${ext}`;
+    const up = await supabase().storage.from("posts").upload(path, d.avatar, { contentType: type, upsert: true });
+    if (up.error) return errMsg(up.error)!;
+    // Si antes era .jpg y ahora .gif (o al revés), el archivo viejo sobra
+    await supabase().storage.from("posts").remove([`${uid}/avatar.${ext === "gif" ? "jpg" : "gif"}`]).catch(() => null);
     patch.avatar_url = `${supabase().storage.from("posts").getPublicUrl(path).data.publicUrl}?v=${Date.now()}`;
   } else if (d.avatar === null) {
     patch.avatar_url = null; // quitar la foto (el archivo puede quedar; se sobrescribe la próxima vez)
@@ -178,7 +185,7 @@ export async function listPosts(): Promise<PostRec[]> {
 }
 
 /* ───────── Fotos en Storage ─────────
-   Bucket público "posts", ruta {user_id}/{post_id}.jpg; posts.photo guarda la URL pública.
+   Bucket público "posts", ruta {user_id}/{post_id}.jpg (o .gif si es animado); posts.photo guarda la URL pública.
    Las fotos viejas siguen en posts.photo como base64 (data:...) y se muestran igual. */
 const BUCKET = "posts";
 const PUB = `/storage/v1/object/public/${BUCKET}/`;
@@ -194,9 +201,10 @@ export async function createPost(uid: string, p: NewPost, file?: Blob): Promise<
   let photo = p.photo ?? null;
   let path: string | null = null;
   if (file) {
-    path = `${uid}/${id}.jpg`;
-    const up = await supabase().storage.from(BUCKET).upload(path, file, { contentType: "image/jpeg", upsert: false });
-    if (up.error) return /exceeded|too large/i.test(up.error.message) ? "La foto pesa demasiado." : errMsg(up.error)!;
+    const { ext, type } = storedType(file);
+    path = `${uid}/${id}.${ext}`;
+    const up = await supabase().storage.from(BUCKET).upload(path, file, { contentType: type, upsert: false });
+    if (up.error) return errMsg(up.error)!;
     photo = supabase().storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
   }
   const { data, error } = await supabase().from("posts").insert({

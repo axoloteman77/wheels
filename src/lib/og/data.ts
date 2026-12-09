@@ -34,4 +34,7 @@ export async function ogProfile(handle: string): Promise<OgProfile | null> {
   } catch { return null; }
 }
 
+/* La imagen de vista previa (next/og) no anima GIF ni lee base64 pesados: en esos casos va sin foto */
+export const ogPhoto = (u: string | null | undefined) => (u && /^https:\/\//.test(u) && !/\.gif(\?|$)/i.test(u) ? u : null);
+
 export const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
