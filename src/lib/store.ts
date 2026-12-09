@@ -3,7 +3,7 @@
 import { supabase } from "@/lib/supabase/client";
 
 export type Role = "admin" | "user";
-export type UserRec = { id: string; name: string; handle: string; role: Role; created: number; avatar?: string };
+export type UserRec = { id: string; name: string; handle: string; role: Role; created: number; avatar?: string; pub: boolean };
 export type PostRec = {
   id: string; uid: string; a: string; u: string; c: string; sc: string; tags: string[];
   ti: string; d: string; r: number; m: number; h: number; img: string; created: number; photo?: string;
@@ -61,15 +61,22 @@ export async function handleTaken(h: string) {
 
 /* ───────── Perfiles ───────── */
 
-type ProfileRow = { id: string; name: string; handle: string; role: Role; avatar_url: string | null; created_at: string };
+type ProfileRow = { id: string; name: string; handle: string; role: Role; avatar_url: string | null; created_at: string; collection_public?: boolean };
 const toUser = (r: ProfileRow): UserRec => ({
   id: r.id, name: r.name, handle: r.handle, role: r.role, created: t(r.created_at), avatar: r.avatar_url ?? undefined,
+  pub: r.collection_public ?? true, // sin la migración de privacidad, todas son públicas
 });
 
 export async function listProfiles(): Promise<UserRec[]> {
   const { data, error } = await supabase().from("profiles").select("*").order("created_at");
   if (error) throw error;
   return (data as ProfileRow[]).map(toUser);
+}
+
+/* Colección pública o privada (la RLS de collection_items la respeta) */
+export async function setCollectionPublic(uid: string, pub: boolean): Promise<Result> {
+  const { error } = await supabase().from("profiles").update({ collection_public: pub }).eq("id", uid);
+  return errMsg(error);
 }
 
 export async function adminDeleteUser(id: string): Promise<Result> {
@@ -224,6 +231,11 @@ export async function listMyItems(uid: string): Promise<ItemRec[]> {
   const { data, error } = await supabase().from("collection_items").select("*").eq("user_id", uid).order("created_at", { ascending: false });
   if (error) throw error;
   return (data as ItemRow[]).map(toItem);
+}
+
+/* Colección de otro usuario: si es privada, la RLS devuelve una lista vacía */
+export async function listItemsOf(uid: string): Promise<ItemRec[]> {
+  return listMyItems(uid);
 }
 
 export async function addItem(uid: string, it: Omit<ItemRec, "id" | "created">): Promise<ItemRec | string> {

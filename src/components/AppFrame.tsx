@@ -8,7 +8,7 @@ import { Skeleton } from "./Shell";
 /* Protege las rutas según la sesión:
    sin sesión -> /login · admin -> /dashboard · usuario normal -> / (y no puede entrar a /dashboard) */
 export function AppFrame({ children }: { children: ReactNode }) {
-  const { ready, user } = useAuth();
+  const { ready, user, loadErr, reload } = useAuth();
   const path = usePathname();
   const router = useRouter();
   const onLogin = path === "/login";
@@ -29,7 +29,15 @@ export function AppFrame({ children }: { children: ReactNode }) {
   return (
     <>
       {!onLogin && <Header />}
-      <main>{children}</main>
+      <main>
+        {loadErr && (
+          <div className="empty loaderr" role="alert">
+            <p>No pudimos conectar con el servidor. Revisa tu internet.</p>
+            <button className="btn ghost" onClick={reload}>Reintentar</button>
+          </div>
+        )}
+        {children}
+      </main>
       {!onLogin && <BottomNav />}
     </>
   );

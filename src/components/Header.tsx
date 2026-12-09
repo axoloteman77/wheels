@@ -82,7 +82,7 @@ export function BottomNav() {
       <button onClick={search}><Icon n="search" />Buscar</button>
       <button className="addblock" aria-label="Publicar hallazgo" onClick={() => setPostOpen(true)}><Icon n="plus" /></button>
       <Link href="/garage" data-fly-target className={p === "/garage" ? "act" : undefined}><Wheel c="sm" />Garage</Link>
-      {admin && <Link href="/dashboard" className={p === "/dashboard" ? "act" : undefined}><Icon n="filter" />Panel</Link>}
+      {admin && <Link href="/dashboard" className={p === "/dashboard" ? "act" : undefined}><Icon n="spark" />Panel</Link>}
     </nav>
   );
 }

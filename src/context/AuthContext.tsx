@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "@/context/AppContext";
 import {
-  addItem, adminDeleteUser, follow, listMyFollows, unfollow, createPost, itemFromPost, listMyItems, removeItem, giveRespect, listMyRespects, listPosts, listProfiles, onAuth, removePost, removeRespect, signIn, signOut, signUp, errMsg,
+  addItem, adminDeleteUser, setCollectionPublic, follow, listMyFollows, unfollow, createPost, itemFromPost, listMyItems, removeItem, giveRespect, listMyRespects, listPosts, listProfiles, onAuth, removePost, removeRespect, signIn, signOut, signUp, errMsg,
   type ItemRec, type Kind, type NewPost, type PostRec, type Result, type UserRec,
 } from "@/lib/store";
 
@@ -28,6 +28,9 @@ type Ctx = {
   /* Ajusta el contador de comentarios (comments(count)) de un post tras comentar o borrar */
   bumpComments: (id: string, d: number) => void;
   reload: () => Promise<void>;
+  /* true si falló la última carga de datos (para mostrar "Reintentar") */
+  loadErr: boolean;
+  setPublic: (pub: boolean) => Promise<Result>;
   postOpen: boolean; setPostOpen: (v: boolean) => void;
 };
 const C = createContext<Ctx | null>(null);
@@ -49,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ItemRec[]>([]);
   const [following, setFollowing] = useState<Set<string>>(() => new Set());
   const [postOpen, setPostOpen] = useState(false);
+  const [loadErr, setLoadErr] = useState(false);
   const pending = useRef(new Set<string>());
 
   useEffect(() => onAuth(setUid), []);
@@ -61,18 +65,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (uid === undefined) return;
     let live = true;
     fetchAll(uid)
-      .then(([u, p, r, i, f]) => { if (live) { setUsers(u); setPosts(p); setRespected(new Set(r)); setItems(i); setFollowing(new Set(f)); } })
-      .catch(e => { if (live) say(`No se pudieron cargar los datos: ${errMsg(e)}`); })
+      .then(([u, p, r, i, f]) => { if (live) { setUsers(u); setPosts(p); setRespected(new Set(r)); setItems(i); setFollowing(new Set(f)); setLoadErr(false); } })
+      .catch(e => { if (live) { setLoadErr(true); say(`No se pudieron cargar los datos: ${errMsg(e)}`); } })
       .finally(() => { if (live) setLoadedFor(uid); });
     return () => { live = false; };
   }, [uid, fetchAll, say]);
 
   const reload = useCallback(async () => {
-    try { const [u, p, r, i, f] = await fetchAll(uid ?? null); setUsers(u); setPosts(p); setRespected(new Set(r)); setItems(i); setFollowing(new Set(f)); }
-    catch (e) { say(`No se pudieron cargar los datos: ${errMsg(e as Error)}`); }
+    try { const [u, p, r, i, f] = await fetchAll(uid ?? null); setUsers(u); setPosts(p); setRespected(new Set(r)); setItems(i); setFollowing(new Set(f)); setLoadErr(false); }
+    catch (e) { setLoadErr(true); say(`No se pudieron cargar los datos: ${errMsg(e as Error)}`); }
   }, [uid, fetchAll, say]);
 
   const ready = uid !== undefined && loadedFor === uid;
+
+  // Optimista: cambia al instante y vuelve si el servidor dice que no
+  const setPublic = async (pub: boolean): Promise<Result> => {
+    if (!uid) return "Inicia sesión.";
+    setUsers(us => us.map(u => u.id === uid ? { ...u, pub } : u));
+    const err = await setCollectionPublic(uid, pub);
+    if (err) { setUsers(us => us.map(u => u.id === uid ? { ...u, pub: !pub } : u)); say(err); }
+    return err;
+  };
   const user = uid ? users.find(u => u.id === uid) ?? null : null;
 
   const login = (email: string, pass: string) => {
@@ -184,7 +197,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <C.Provider value={{ ready, user, users, posts, login, register, logout, addPost, deletePost, deleteUser, respected, toggleRespect, items, owned, wish, has, toggleItem, following, toggleFollow, bumpComments, reload, postOpen, setPostOpen }}>
+    <C.Provider value={{ ready, user, users, posts, login, register, logout, addPost, deletePost, deleteUser, respected, toggleRespect, items, owned, wish, has, toggleItem, following, toggleFollow, bumpComments, reload, loadErr, setPublic, postOpen, setPostOpen }}>
       {children}
     </C.Provider>
   );

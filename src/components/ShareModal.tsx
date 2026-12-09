@@ -9,7 +9,12 @@ import { SplitText } from "./SplitText";
 
 export function ShareModal() {
   const { shareOpen, setShareOpen, say } = useApp();
-  const { user, owned, wish } = useAuth();
+  const { user, owned, wish, items, posts } = useAuth();
+  // Las 3 piezas más recientes de la colección (la foto sale de la pieza o de su post)
+  const top = items.filter(i => i.kind === "owned").slice(0, 3)
+    .map(i => ({ ...i, src: i.img || posts.find(p => p.id === i.postId)?.photo }));
+  const [hero, ...pockets] = top;
+  const year = user?.created ? new Date(user.created).getFullYear() : new Date().getFullYear();
   const name = user?.name ?? "Coleccionista";
   const ref = useRef<HTMLDialogElement>(null);
   const card = useRef<HTMLElement>(null);
@@ -23,7 +28,7 @@ export function ShareModal() {
   }, [shareOpen]);
 
   const copy = () => {
-    const url = `${location.origin}/garage`;
+    const url = `${location.origin}/u/${user?.handle ?? ""}`;
     (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject())
       .then(() => say("Enlace copiado."), () => say("No se pudo copiar. Copia la dirección desde el navegador."));
   };
@@ -61,31 +66,33 @@ export function ShareModal() {
   return (
     <dialog ref={ref} aria-labelledby="sh-t" onClose={() => setShareOpen(false)} onClick={e => { if (e.target === e.currentTarget) setShareOpen(false); }}>
       <form method="dialog" className="mrail">
-        <span className="mono grn">Card generator / Snap-in module</span>
+        <span className="mono grn">Generador de tarjetas / Unit 02</span>
         <button className="icon-btn" aria-label="Cerrar"><Icon n="x" /></button>
       </form>
-      <SplitText key={shareOpen ? "o" : "c"} as="h2" id="sh-t" text="Tu colección merece su propia card." />
+      <SplitText key={shareOpen ? "o" : "c"} as="h2" id="sh-t" text="Tu colección merece su propia tarjeta." />
       <p className="mu">Lista para salir del garage. Comparte tus piezas, no una captura de pantalla.</p>
 
       <div className="stage">
-        <p className="stagebar mono"><span>Your collector card</span><span>4:5 / Preview</span></p>
+        <p className="stagebar mono"><span>Tu tarjeta de coleccionista</span><span>4:5 / Vista previa</span></p>
         <article className="blister" ref={card}>
           <div className="hang"><i /></div>
-          <div className="mast"><strong>CollectorHub</strong><span className="mono">The collector series / EVA-01</span></div>
+          <div className="mast"><strong>CollectorHub</strong><span className="mono">Serie coleccionista / EVA-01</span></div>
           <div className="cbody">
             <div className="crow">
               <Avatar name={name} />
               <div><strong>{name}</strong><span className="mono">@{user?.handle}</span></div>
               <Wheel c="sm grnw" />
             </div>
-            <Photo name="Nissan Skyline GT-R R34" h={270} cls="hero"><span className="plate">Nissan Skyline GT-R R34 / Custom / 1:64</span></Photo>
-            <div className="pockets"><Photo name="Porsche 911 Turbo" h={28} /><Photo name="Datsun Bluebird 510" h={350} /></div>
+            {hero
+              ? <Photo name={hero.name} h={hero.h} src={hero.src} cls="hero"><span className="plate">{[hero.name, hero.state, hero.meta].filter(Boolean).join(" / ")}</span></Photo>
+              : <Photo name="Tu primera pieza" h={270} cls="hero"><span className="plate">Marca «¿Lo tienes?» en un post para llenar tu tarjeta</span></Photo>}
+            {pockets.length > 0 && <div className="pockets">{pockets.map(p => <Photo key={p.id} name={p.name} h={p.h} src={p.src} />)}</div>}
             <div className="cstats">
-              <dl className="stats"><div><dd><Odometer value={owned} /></dd><dt>Owned</dt></div><div><dd><Odometer value={wish} /></dd><dt>Wishlist</dt></div></dl>
-              <p className="mono">CH-000124<br />Est. 2021 / Vol. 01</p>
+              <dl className="stats"><div><dd><Odometer value={owned} /></dd><dt>Tengo</dt></div><div><dd><Odometer value={wish} /></dd><dt>Busco</dt></div></dl>
+              <p className="mono">@{user?.handle}<br />Desde {year} / Vol. 01</p>
             </div>
           </div>
-          <div className="cfoot"><b>{owned} piezas. Una sola obsesión.</b><span>collectorhub.club</span></div>
+          <div className="cfoot"><b>{owned} pieza{owned === 1 ? "" : "s"}. Una sola obsesión.</b><span>collectorhub.club</span></div>
         </article>
       </div>
 

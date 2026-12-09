@@ -147,18 +147,13 @@ h1{font-size:clamp(30px,4.2vw,44px);letter-spacing:-.02em;margin-bottom:6px}
 
 /* columna derecha */
 .cab{display:grid;gap:16px;position:sticky;top:100px}
-.chal{display:grid;gap:12px}
-.chal .photo{height:150px}
 .chal h3{font-size:22px}
-.chal .tag{justify-self:start}
-.part{display:flex;align-items:center;gap:8px;font:500 12px var(--mono);color:var(--mu)}
 .cab h3{font-size:17px}
 .sugg{display:grid;gap:4px;margin-top:10px}
 .sugg li{display:flex;align-items:center;gap:10px;min-height:48px}
 .sugg li div{display:grid;flex:1;line-height:1.25}
 .sugg .mu{font:500 12px var(--mono)}
 .sugg .sq{width:44px}
-.guide{display:grid;gap:10px;background:linear-gradient(160deg,var(--s3),var(--s1))}
 .link{display:inline-flex;align-items:center;gap:8px;min-height:36px;color:var(--lav);font-weight:600}
 
 /* garage */

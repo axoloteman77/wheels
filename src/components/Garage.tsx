@@ -10,7 +10,7 @@ import { SplitText } from "./SplitText";
 
 export default function Garage() {
   const { setShareOpen } = useApp();
-  const { user, posts, setPostOpen, items, owned, wish } = useAuth();
+  const { user, posts, setPostOpen, items, owned, wish, setPublic } = useAuth();
   const [tab, setTab] = useState<"own" | "wish" | "posts">("own");
   const mine = posts.filter(p => p.uid === user?.id).sort((a, b) => b.created - a.created);
   const respect = mine.reduce((s, p) => s + p.r, 0);
@@ -27,7 +27,7 @@ export default function Garage() {
             <SplitText as="h1" text="Mi Garage" />
             <p className="mu">Tu colección, ordenada pieza por pieza.</p>
           </div>
-          <Magnetic><button className="btn primary" onClick={() => setShareOpen(true)}><Icon n="share" />Share Collection Card</button></Magnetic>
+          <Magnetic><button className="btn primary" onClick={() => setShareOpen(true)}><Icon n="share" />Compartir mi colección</button></Magnetic>
         </div>
 
         <div className="card plate">
@@ -36,14 +36,22 @@ export default function Garage() {
             <div><strong className="big">{user?.name}</strong><span className="mu">@{user?.handle}</span></div>
           </div>
           <dl className="stats three">
-            <div><dd><Odometer value={owned} /></dd><dt>Owned</dt></div>
-            <div><dd><Odometer value={wish} /></dd><dt>Wishlist</dt></div>
+            <div><dd><Odometer value={owned} /></dd><dt>Tengo</dt></div>
+            <div><dd><Odometer value={wish} /></dd><dt>Busco</dt></div>
             <div><dd className="grn"><Odometer value={respect} /></dd><dt>Respect</dt></div>
           </dl>
         </div>
 
+        <div className="card privacy">
+          <p>{user?.pub ? "Tu colección es pública" : "Tu colección es privada"}
+            <small>{user?.pub ? "Cualquiera puede verla en tu perfil." : "Solo tú ves lo que tienes y lo que buscas."}</small></p>
+          <button className="btn ghost sm" aria-pressed={!user?.pub} onClick={() => setPublic(!user?.pub)}>
+            <Icon n={user?.pub ? "user" : "users"} />{user?.pub ? "Hacer privada" : "Hacer pública"}
+          </button>
+        </div>
+
         <div className="gtabs" role="tablist">
-          {([["own", "Colección"], ["wish", "Wishlist"], ["posts", "Publicaciones"]] as const).map(([k, l]) => (
+          {([["own", "Colección"], ["wish", "Busco"], ["posts", "Publicaciones"]] as const).map(([k, l]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
@@ -71,7 +79,7 @@ export default function Garage() {
               : <article key={i.id} className="card piece">{body}</article>;
           }) : (
             <p className="empty" style={{ gridColumn: "1/-1" }}>
-              {tab === "own" ? "Todavía no marcaste ninguna pieza. Toca «¿Lo tienes?» en un post del Vault." : "Tu wishlist está vacía. Toca «¿Lo buscas?» en un post del Vault."}
+              {tab === "own" ? "Todavía no marcaste ninguna pieza. Toca «¿Lo tienes?» en un post del Vault." : "Todavía no buscas ninguna pieza. Toca «¿Lo buscas?» en un post del Vault."}
             </p>
           )}
         </div>
