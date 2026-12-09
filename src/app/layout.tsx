@@ -12,9 +12,17 @@ import { Loader, Toast } from "@/components/Shell";
 import { ShareModal } from "@/components/ShareModal";
 import { PostModal } from "@/components/PostModal";
 
+/* URL base para las vistas previas al compartir. En Vercel sale sola del dominio de producción;
+   NEXT_PUBLIC_SITE_URL permite forzarla (p. ej. con un dominio propio). */
+const site = process.env.NEXT_PUBLIC_SITE_URL
+  ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(site),
   title: "CollectorHub",
   description: "La red social para coleccionistas de die-cast y LEGO.",
+  openGraph: { siteName: "CollectorHub", locale: "es_BO", type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

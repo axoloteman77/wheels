@@ -156,3 +156,22 @@ a.card.piece{transition:transform .15s,border-color .15s}
 .profile .gtabs{margin:0 20px 18px}
 .ptab-note{margin:0 20px 18px;font-size:14px}
 @media (max-width:860px){.profile .gtabs,.ptab-note{margin-left:8px;margin-right:8px}}
+
+/* Avatar con foto: la foto ocupa el centro de la rueda */
+.avatar img{position:relative;width:62%;height:62%;border-radius:50%;object-fit:cover}
+
+/* Editar perfil */
+.pacts{display:flex;gap:10px;flex-wrap:wrap}
+.avedit{display:flex;align-items:center;gap:18px}
+.avedit .avatar.xl{width:88px;height:88px}
+.avbtns{display:flex;gap:8px;flex-wrap:wrap}
+.avbtns label{cursor:pointer;position:relative}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.avbtns label:focus-within{outline:2px solid var(--grn);outline-offset:2px}
+.note-sm{font-size:13px;margin-top:-6px}
+@media (max-width:860px){.pacts{width:100%}.pacts .btn{flex:1}}
+
+/* Visitante sin sesión */
+.acts-row.guest .respect{cursor:default}
+.nudge{margin-left:auto;font-size:14px}
+.avedit .avatar.xl,.phead .avedit .avatar.xl{margin-top:0}

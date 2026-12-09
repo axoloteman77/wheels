@@ -4,22 +4,27 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { Header, BottomNav } from "./Header";
 import { Skeleton } from "./Shell";
+import { safeNext } from "@/lib/validate";
 
 /* Protege las rutas según la sesión:
    sin sesión -> /login · admin -> /dashboard · usuario normal -> / (y no puede entrar a /dashboard)
-   /auth/* (enlaces de los correos) pasa siempre, sin redirecciones ni cabecera. */
+   /auth/* (enlaces de los correos) pasa siempre, sin redirecciones ni cabecera.
+   /p/:id y /u/:handle se pueden VER sin sesión (para compartir enlaces); las acciones piden iniciar sesión.
+   Tras el login se vuelve a ?next= (solo rutas internas). */
+
 export function AppFrame({ children }: { children: ReactNode }) {
   const { ready, user, loadErr, reload } = useAuth();
   const path = usePathname();
   const router = useRouter();
   const onLogin = path === "/login";
   const onAuthFlow = path.startsWith("/auth/");
+  const isPublic = path.startsWith("/p/") || path.startsWith("/u/");
   const admin = user?.role === "admin";
 
   const redirect = (): string | null => {
     if (!ready || onAuthFlow) return null;
-    if (!user) return onLogin ? null : "/login";
-    if (onLogin) return admin ? "/dashboard" : "/";
+    if (!user) return onLogin || isPublic ? null : `/login?next=${encodeURIComponent(path)}`;
+    if (onLogin) return safeNext(new URLSearchParams(window.location.search).get("next")) ?? (admin ? "/dashboard" : "/");
     if (path.startsWith("/dashboard") && !admin) return "/";
     return null;
   };
@@ -28,7 +33,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   useEffect(() => { if (to) router.replace(to); }, [to, router]);
 
   if (onAuthFlow) return <main>{children}</main>;
-  if (!ready || to) return to === "/login" || onLogin ? null : <Skeleton />;
+  if (!ready || to) return to?.startsWith("/login") || onLogin ? null : <Skeleton />;
   return (
     <>
       {!onLogin && <Header />}
@@ -41,7 +46,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
         )}
         {children}
       </main>
-      {!onLogin && <BottomNav />}
+      {!onLogin && user && <BottomNav />}
     </>
   );
 }

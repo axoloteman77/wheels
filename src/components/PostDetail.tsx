@@ -9,7 +9,7 @@ import { Avatar, Icon, Photo } from "./ui";
 
 /* Comentarios reales (tabla comments). El contador viene de comments(count) del post. */
 function Comments({ p }: { p: PostRec }) {
-  const { user, bumpComments } = useAuth();
+  const { user, bumpComments, avatarOf } = useAuth();
   const { say } = useApp();
   const [list, setList] = useState<CommentRec[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -63,7 +63,7 @@ function Comments({ p }: { p: PostRec }) {
           <ul className="toplist cmts">
             {list.map(c => (
               <li key={c.id}>
-                <span className="cell-user"><Avatar name={c.a} /></span>
+                <span className="cell-user"><Avatar name={c.a} src={avatarOf(c.uid)} /></span>
                 <div>
                   <strong><Link href={`/u/${c.u.replace(/^@/, "")}`}>{c.a}</Link></strong>{" "}
                   <span className="mu">{ago(c.created)}</span>
@@ -90,7 +90,7 @@ function Comments({ p }: { p: PostRec }) {
           </button>
         </form>
       ) : (
-        <p className="mu"><Link className="link" href="/login">Inicia sesión</Link> para comentar.</p>
+        <p className="mu"><Link className="link" href={`/login?next=${encodeURIComponent(`/p/${p.id}`)}`}>Inicia sesión</Link> para comentar.</p>
       )}
     </section>
   );

@@ -49,7 +49,7 @@ export async function signUp(name: string, handle: string, email: string, pass: 
   if (await handleTaken(handle)) return "Ese usuario ya existe.";
   const { data, error } = await supabase().auth.signUp({
     email: email.trim(), password: pass,
-    options: { data: { name, handle }, emailRedirectTo: `${location.origin}/` },
+    options: { data: { name, handle }, emailRedirectTo: `${location.origin}/auth/confirm?next=/` },
   });
   if (error) return /Database error/i.test(error.message) ? "Ese usuario ya existe." : errMsg(error);
   return data.session ? null : "confirm";
@@ -61,7 +61,7 @@ export async function signOut() { await supabase().auth.signOut(); }
    nunca dice si la cuenta existe (Supabase tampoco lo revela). */
 export async function requestPasswordReset(email: string): Promise<Result> {
   const { error } = await supabase().auth.resetPasswordForEmail(email.trim(), {
-    redirectTo: `${location.origin}/auth/reset`,
+    redirectTo: `${location.origin}/auth/confirm?next=/auth/reset`,
   });
   if (!error) return null;
   return /rate limit|Failed to fetch|NetworkError|Load failed/i.test(error.message) ? errMsg(error) : null;
@@ -90,6 +90,23 @@ export async function listProfiles(): Promise<UserRec[]> {
   const { data, error } = await supabase().from("profiles").select("*").order("created_at");
   if (error) throw error;
   return (data as ProfileRow[]).map(toUser);
+}
+
+/* Edita nombre, usuario y (opcional) avatar. El avatar va al bucket "posts" en {uid}/avatar.jpg
+   (mismas políticas: cada uno escribe en su carpeta). ?v= evita que el navegador muestre la foto vieja. */
+export async function updateProfile(uid: string, d: { name: string; handle: string; avatar?: Blob | null }): Promise<Partial<UserRec> | string> {
+  const patch: { name: string; handle: string; avatar_url?: string | null } = { name: d.name, handle: d.handle };
+  if (d.avatar) {
+    const path = `${uid}/avatar.jpg`;
+    const up = await supabase().storage.from("posts").upload(path, d.avatar, { contentType: "image/jpeg", upsert: true });
+    if (up.error) return /exceeded|too large/i.test(up.error.message) ? "La foto pesa demasiado." : errMsg(up.error)!;
+    patch.avatar_url = `${supabase().storage.from("posts").getPublicUrl(path).data.publicUrl}?v=${Date.now()}`;
+  } else if (d.avatar === null) {
+    patch.avatar_url = null; // quitar la foto (el archivo puede quedar; se sobrescribe la próxima vez)
+  }
+  const { error } = await supabase().from("profiles").update(patch).eq("id", uid);
+  if (error) return error.code === "23505" ? "Ese usuario ya existe." : errMsg(error)!;
+  return { name: d.name, handle: d.handle, ...(patch.avatar_url !== undefined ? { avatar: patch.avatar_url ?? undefined } : {}) };
 }
 
 /* Colección pública o privada (la RLS de collection_items la respeta) */
@@ -331,6 +348,35 @@ export async function addItem(uid: string, it: Omit<ItemRec, "id" | "created">):
 export async function removeItem(uid: string, postId: string, kind: Kind): Promise<Result> {
   const { error } = await supabase().from("collection_items").delete().eq("user_id", uid).eq("post_id", postId).eq("kind", kind);
   return errMsg(error);
+}
+
+/* ───────── Notificaciones ─────────
+   Se calculan al vuelo (sin tabla propia): Respect y comentarios en mis posts, y gente que me empezó a seguir.
+   Los nombres y títulos los pone la interfaz con los perfiles y posts que ya tiene cargados. */
+export type NotifRec = { id: string; kind: "respect" | "comment" | "follow"; who: string; postId?: string; body?: string; created: number };
+
+export async function listNotifications(uid: string, myPostIds: string[]): Promise<NotifRec[]> {
+  const db = supabase();
+  const ids = myPostIds.slice(0, 200); // los más recientes alcanzan para las últimas notificaciones
+  const none = Promise.resolve({ data: [], error: null });
+  const [r, c, f] = await Promise.all([
+    ids.length ? db.from("respects").select("user_id, post_id, created_at").in("post_id", ids).neq("user_id", uid)
+      .order("created_at", { ascending: false }).limit(20) : none,
+    ids.length ? db.from("comments").select("id, user_id, post_id, body, created_at").in("post_id", ids).neq("user_id", uid)
+      .order("created_at", { ascending: false }).limit(20) : none,
+    db.from("follows").select("follower_id, created_at").eq("following_id", uid).order("created_at", { ascending: false }).limit(20),
+  ]);
+  const err = r.error ?? c.error ?? f.error;
+  if (err) throw err;
+  const out: NotifRec[] = [
+    ...(r.data as { user_id: string; post_id: string; created_at: string }[]).map(x => ({
+      id: `r-${x.user_id}-${x.post_id}`, kind: "respect" as const, who: x.user_id, postId: x.post_id, created: t(x.created_at) })),
+    ...(c.data as { id: string; user_id: string; post_id: string; body: string; created_at: string }[]).map(x => ({
+      id: `c-${x.id}`, kind: "comment" as const, who: x.user_id, postId: x.post_id, body: x.body, created: t(x.created_at) })),
+    ...(f.data as { follower_id: string; created_at: string }[]).map(x => ({
+      id: `f-${x.follower_id}`, kind: "follow" as const, who: x.follower_id, created: t(x.created_at) })),
+  ];
+  return out.sort((a, b) => b.created - a.created).slice(0, 20);
 }
 
 /* Última vez que el usuario abrió las notificaciones (estado de interfaz, se queda en el navegador) */

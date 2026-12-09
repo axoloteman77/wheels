@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { CHIPS } from "@/data/data";
 import { Avatar, Icon, Photo, Wheel, spin } from "./ui";
 import { useApp } from "@/context/AppContext";
@@ -30,12 +31,18 @@ function Find({ p }: { p: PostRec }) {
   );
 }
 
+/* Enlace a /login que vuelve a la página actual después de entrar */
+function LoginNudge({ text }: { text: string }) {
+  const path = usePathname();
+  return <Link className="link nudge" href={`/login?next=${encodeURIComponent(path)}`}>{text}<Icon n="right" /></Link>;
+}
+
 function Person({ u, s, onFollow }: { u: UserRec; s: string; onFollow: () => void }) {
   const { following, toggleFollow } = useAuth();
   const on = following.has(u.id);
   return (
     <li>
-      <Avatar name={u.name} />
+      <Avatar name={u.name} src={u.avatar} />
       <div><strong><Link href={`/u/${u.handle}`}>{u.name}</Link></strong><span className="mu">{s}</span></div>
       <button className={`sq${on ? " on" : ""}`} aria-pressed={on} aria-label={`Seguir a ${u.name}`} data-tip={on ? "Siguiendo" : "Seguir"}
         onClick={() => { onFollow(); toggleFollow(u.id); }}>
@@ -47,7 +54,7 @@ function Person({ u, s, onFollow }: { u: UserRec; s: string; onFollow: () => voi
 
 export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
   const { say } = useApp();
-  const { user, deletePost, respected, toggleRespect, has, toggleItem } = useAuth();
+  const { user, deletePost, respected, toggleRespect, has, toggleItem, avatarOf } = useAuth();
   const [sure, setSure] = useState(false);
   const [open, setOpen] = useState(false);
   const r = respected.has(p.id);
@@ -62,9 +69,9 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
   return (
     <article className="card post">
       <header>
-        <Avatar name={p.a} />
+        <Avatar name={p.a} src={avatarOf(p.uid)} />
         <div><strong><Link href={`/u/${handle}`}>{p.a}</Link> <span className="mu">{p.u}</span></strong><span className="mu">{p.c} · {ago(p.created)}</span></div>
-        <Menu label="Más opciones" trigger={<Icon n="dots" />}>
+        {user && <Menu label="Más opciones" trigger={<Icon n="dots" />}>
           {close => <>
             {!full && <Link role="menuitem" href={`/p/${p.id}`} onClick={close}><Icon n="image" />Ver publicación</Link>}
             <Link role="menuitem" href={`/u/${handle}`} onClick={close}><Icon n="user" />Ver perfil de {p.a.split(" ")[0]}</Link>
@@ -76,7 +83,7 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
               </button>
             )}
           </>}
-        </Menu>
+        </Menu>}
       </header>
       <Photo name={p.img} h={p.h} src={p.photo}><span className="tagpill">{p.sc}</span></Photo>
       <div className="ptags">
@@ -85,16 +92,24 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
       <h3>{full ? p.ti : <Link href={`/p/${p.id}`}>{p.ti}</Link>}</h3>
       {p.d && !full && <button className="more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Ver menos" : "Ver más detalles"}</button>}
       {p.d && open && <p className="desc">{p.d}</p>}
-      <div className="acts-row">
-        <button className={`respect${r ? " on" : ""}`} aria-pressed={r} onClick={e => { spin(e.currentTarget.querySelector(".wheel")); toggleRespect(p.id); }}>
-          <Wheel c="sm" /><span><b className="cnt"><Odometer value={p.r} /></b><small>Respect</small></span>
-        </button>
-        {full
-          ? <span className="msg" aria-label={`${p.m} comentarios`}><Icon n="msg" />{p.m}</span>
-          : <Link className="msg" href={`/p/${p.id}#comentarios`} aria-label={`${p.m} comentarios`}><Icon n="msg" />{p.m}</Link>}
-        <button className={`sq${own ? " on" : ""}`} aria-pressed={own} aria-label="Marcar como tengo" data-tip="¿Lo tienes?" onClick={e => { if (!own && user) flyToGarage(e.currentTarget, () => {}); toggleItem(p, "owned"); }}><Icon n="check" /></button>
-        <button className={`sq wl${wl ? " on" : ""}`} aria-pressed={wl} aria-label="Agregar a lo que busco" data-tip="¿Lo buscas?" onClick={() => toggleItem(p, "wishlist")}><Icon n="bookmark" /></button>
-      </div>
+      {user ? (
+        <div className="acts-row">
+          <button className={`respect${r ? " on" : ""}`} aria-pressed={r} onClick={e => { spin(e.currentTarget.querySelector(".wheel")); toggleRespect(p.id); }}>
+            <Wheel c="sm" /><span><b className="cnt"><Odometer value={p.r} /></b><small>Respect</small></span>
+          </button>
+          {full
+            ? <span className="msg" aria-label={`${p.m} comentarios`}><Icon n="msg" />{p.m}</span>
+            : <Link className="msg" href={`/p/${p.id}#comentarios`} aria-label={`${p.m} comentarios`}><Icon n="msg" />{p.m}</Link>}
+          <button className={`sq${own ? " on" : ""}`} aria-pressed={own} aria-label="Marcar como tengo" data-tip="¿Lo tienes?" onClick={e => { if (!own && user) flyToGarage(e.currentTarget, () => {}); toggleItem(p, "owned"); }}><Icon n="check" /></button>
+          <button className={`sq wl${wl ? " on" : ""}`} aria-pressed={wl} aria-label="Agregar a lo que busco" data-tip="¿Lo buscas?" onClick={() => toggleItem(p, "wishlist")}><Icon n="bookmark" /></button>
+        </div>
+      ) : (
+        <div className="acts-row guest">
+          <span className="respect"><Wheel c="sm" /><span><b className="cnt">{p.r}</b><small>Respect</small></span></span>
+          <span className="msg" aria-label={`${p.m} comentarios`}><Icon n="msg" />{p.m}</span>
+          <LoginNudge text="Inicia sesión para dar Respect" />
+        </div>
+      )}
     </article>
   );
 }
@@ -149,7 +164,7 @@ export default function Vault() {
         <div className="card">
           <p className="mono">Pilot 001</p>
           <div className="who">
-            <Avatar name={user?.name ?? "Coleccionista"} c="lg" />
+            <Avatar name={user?.name ?? "Coleccionista"} c="lg" src={user?.avatar} />
             <div><strong>{user?.name}</strong><span className="mu">@{user?.handle}</span></div>
           </div>
           <dl className="stats"><div><dd><Odometer value={owned} /></dd><dt>Tengo</dt></div><div><dd><Odometer value={wish} /></dd><dt>Busco</dt></div></dl>

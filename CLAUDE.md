@@ -11,6 +11,7 @@ Responde siempre en **español**. La interfaz y los textos del código también 
 - `npm run dev`: servidor en localhost:3000
 - `npm run build`: compilar y revisar tipos
 - `npm run lint`: ESLint
+- `npm test`: tests de Vitest (`tests/`, funciones puras: validaciones, `errMsg`, `ago`, `clip`)
 
 La ruta del proyecto tiene espacios (`.../js dia antes del examen /proyecto/proyecto`), así que va siempre entre comillas en la shell.
 
@@ -27,10 +28,14 @@ src/components/     Vault (feed y Post), Garage, Dashboard, Header (+Bell, Botto
                     ui (Icon, Wheel, Avatar, Photo), Sprite (íconos SVG), Odometer, SplitText, Magnetic
 src/context/        AuthContext (sesión, perfiles, posts, respects, follows, colección), AppContext (toast, shareOpen)
 src/lib/store.ts    ÚNICA capa de datos (Supabase)
-src/lib/supabase/   clientes de navegador y servidor
+src/lib/supabase/   clientes de navegador, servidor y `public.ts` (anon, sin cookies, para metadatos/OG)
+src/lib/validate.ts validaciones puras (nombre, usuario, correo, contraseña, safeNext)
+src/lib/og/         datos e imagen (OgCard) de las vistas previas al compartir
 src/proxy.ts        sesión y protección de rutas
 supabase/migrations esquema SQL, RLS, triggers y RPC
-src/data/data.ts    datos de ejemplo (FINDS, PIECES, PEOPLE, CHIPS, POSTS semilla)
+src/data/data.ts    solo CHIPS (atajos de búsqueda)
+scripts/            migrate-photos.mjs (uso único: fotos base64 → Storage)
+tests/              Vitest
 ```
 
 ## Convenciones
@@ -54,15 +59,18 @@ src/data/data.ts    datos de ejemplo (FINDS, PIECES, PEOPLE, CHIPS, POSTS semill
 - **Privacidad de la colección**: `profiles.collection_public` (por defecto `true`), se cambia con `setCollectionPublic`. Si es privada, la RLS de `collection_items` solo deja verla al dueño y al admin.
 - **Storage**: bucket público `posts`, rutas `{user_id}/{post_id}.jpg`. `resizeImage` devuelve un Blob JPEG, `createPost` lo sube y guarda la URL pública en `posts.photo`; `removePost` borra también la foto. Las fotos viejas en base64 se siguen mostrando. La lectura de Storage es solo "listar mi carpeta" (la URL pública no pasa por RLS); por eso el admin no puede borrar fotos ajenas y quedan huérfanas al borrar posts de otros.
 - **Métricas del dashboard en SQL**: RPC `admin_metrics(tz)` (solo admin, `security definer`) devuelve un JSON con totales, novedades de la semana, activos en 7 días, actividad de 14 días, top 5 y posts por canal. `adminMetrics()` en `store.ts` le pasa la zona horaria del navegador. `Dashboard.tsx` muestra 5 KPIs (incluido "Activos esta semana"), gráfico, top y canales, con skeleton mientras carga y error con "Reintentar"; se recalcula al borrar posts o usuarios. Las tablas de usuarios y publicaciones siguen saliendo de `AuthContext`.
+- **Correos de Auth**: `/auth/confirm` acepta `?code=` (plantillas por defecto de Supabase, flujo PKCE: el enlace sirve solo en el mismo navegador) y `?token_hash=&type=` (si algún día hay SMTP propio y plantillas editadas). `signUp` y `requestPasswordReset` redirigen a `/auth/confirm?next=...`. "¿Olvidaste tu contraseña?" en el login y `/auth/reset` para elegir la nueva.
+- **Vista pública**: `/p/[id]` y `/u/[handle]` se ven sin sesión (solo lectura). Sin sesión, el Header muestra solo "Iniciar sesión", no hay BottomNav y las acciones se cambian por "Inicia sesión para…". El login vuelve a `?next=` (validado con `safeNext`). `proxy.ts` también manda `next` al redirigir.
+- **Vista previa al compartir**: `generateMetadata` en `/p/[id]` y `/u/[handle]` y `opengraph-image.tsx` (raíz, post y perfil, 1200×630, estilo EVA). `metadataBase` sale de `NEXT_PUBLIC_SITE_URL` o, en Vercel, de `VERCEL_PROJECT_PRODUCTION_URL`.
+- **Editar perfil** (`ProfileEdit.tsx`, botón en mi perfil): nombre, usuario y avatar. El avatar va al bucket `posts` en `{uid}/avatar.jpg` (upsert) con `?v=timestamp`. `Avatar` acepta `src` y, si la foto no carga, vuelve a las iniciales. `avatarOf(uid)` en `AuthContext`.
+- **Notificaciones reales** (`Bell` en `Header.tsx`): `listNotifications` calcula al vuelo Respect y comentarios en mis posts y nuevos seguidores (sin tabla). Se recargan al abrir y cada 60 s con la pestaña visible; el contador de no leídas usa `ch_seen_<uid>`.
 - **Quitado**: la bitácora y el reto ya no existen en la interfaz.
 - Hecho en lo visual: menú "···" en posts, filtros, campana, `/p/[id]`, `/u/[handle]`, skeleton de carga, accesibilidad y textos en español.
 
 ## Hacia dónde vamos
 
-1. **Métricas**: falta "top coleccionistas" en `admin_metrics`.
-2. **Interfaz**:
-   - Notificaciones reales (respect, comentarios, seguidores).
-   - Editar el perfil.
-   - Descargar la card en PNG en `ShareModal` con `html-to-image` (falta `npm i html-to-image`).
+1. **Correo propio (SMTP, p. ej. Resend)** antes de tener usuarios reales: el correo gratis de Supabase manda muy pocos por hora y no deja editar plantillas. Con SMTP se pueden usar plantillas en español con `token_hash` (ya soportado en `/auth/confirm`).
+2. **Métricas**: falta "top coleccionistas" en `admin_metrics`.
+3. **Tests e2e** (Playwright) cuando haya una base de pruebas separada.
 
 La `service_role` key nunca va al cliente ni al repositorio. Mantén la forma de `PostRec` y `UserRec`. Antes de dar algo por terminado, corre `npm run build`.
