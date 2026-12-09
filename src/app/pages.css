@@ -20,6 +20,7 @@
 .authcard .feedtabs button{flex:1}
 .authcard form{display:grid;gap:14px}
 .note{text-align:center}
+.authcard .forgot{justify-self:center;background:none;border:0;padding:0 4px;font:inherit;font-weight:600;cursor:pointer}
 
 /* publicar */
 dialog.postdlg{width:min(560px,94vw)}
