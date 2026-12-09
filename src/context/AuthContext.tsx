@@ -2,8 +2,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "@/context/AppContext";
 import {
-  adminDeleteUser, createPost, giveRespect, listMyRespects, listPosts, listProfiles, onAuth, removePost, removeRespect, signIn, signOut, signUp, errMsg,
-  type NewPost, type PostRec, type Result, type UserRec,
+  addItem, adminDeleteUser, createPost, itemFromPost, listMyItems, removeItem, giveRespect, listMyRespects, listPosts, listProfiles, onAuth, removePost, removeRespect, signIn, signOut, signUp, errMsg,
+  type ItemRec, type Kind, type NewPost, type PostRec, type Result, type UserRec,
 } from "@/lib/store";
 
 type Ctx = {
@@ -18,6 +18,10 @@ type Ctx = {
   /* Posts a los que el usuario actual ya dio Respect */
   respected: Set<string>;
   toggleRespect: (id: string) => Promise<Result>;
+  /* Colección del usuario actual (collection_items) y sus contadores */
+  items: ItemRec[]; owned: number; wish: number;
+  has: (postId: string, kind: Kind) => boolean;
+  toggleItem: (p: PostRec, kind: Kind) => Promise<Result>;
   reload: () => Promise<void>;
   postOpen: boolean; setPostOpen: (v: boolean) => void;
 };
@@ -37,27 +41,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [users, setUsers] = useState<UserRec[]>([]);
   const [posts, setPosts] = useState<PostRec[]>([]);
   const [respected, setRespected] = useState<Set<string>>(() => new Set());
+  const [items, setItems] = useState<ItemRec[]>([]);
   const [postOpen, setPostOpen] = useState(false);
   const pending = useRef(new Set<string>());
 
   useEffect(() => onAuth(setUid), []);
 
   const fetchAll = useCallback((id: string | null) =>
-    Promise.all([listProfiles(), listPosts(), id ? listMyRespects(id) : Promise.resolve([])]), []);
+    Promise.all([listProfiles(), listPosts(), id ? listMyRespects(id) : Promise.resolve([]), id ? listMyItems(id) : Promise.resolve([])] as const), []);
 
   // Cada vez que cambia la sesión se recargan perfiles y publicaciones
   useEffect(() => {
     if (uid === undefined) return;
     let live = true;
     fetchAll(uid)
-      .then(([u, p, r]) => { if (live) { setUsers(u); setPosts(p); setRespected(new Set(r)); } })
+      .then(([u, p, r, i]) => { if (live) { setUsers(u); setPosts(p); setRespected(new Set(r)); setItems(i); } })
       .catch(e => { if (live) say(`No se pudieron cargar los datos: ${errMsg(e)}`); })
       .finally(() => { if (live) setLoadedFor(uid); });
     return () => { live = false; };
   }, [uid, fetchAll, say]);
 
   const reload = useCallback(async () => {
-    try { const [u, p, r] = await fetchAll(uid ?? null); setUsers(u); setPosts(p); setRespected(new Set(r)); }
+    try { const [u, p, r, i] = await fetchAll(uid ?? null); setUsers(u); setPosts(p); setRespected(new Set(r)); setItems(i); }
     catch (e) { say(`No se pudieron cargar los datos: ${errMsg(e as Error)}`); }
   }, [uid, fetchAll, say]);
 
@@ -114,6 +119,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return err;
   };
 
+  const owned = items.filter(i => i.kind === "owned").length;
+  const wish = items.length - owned;
+  const has = (postId: string, kind: Kind) => items.some(i => i.postId === postId && i.kind === kind);
+
+  // Optimista: la pieza aparece (o se va) al instante; si el servidor falla se deshace
+  const toggleItem = async (p: PostRec, kind: Kind): Promise<Result> => {
+    if (!user) { const m = "Inicia sesión para armar tu colección."; say(m); return m; }
+    const key = `${kind}:${p.id}`;
+    if (pending.current.has(key)) return null;
+    pending.current.add(key);
+    const prev = items.find(i => i.postId === p.id && i.kind === kind);
+    const same = (i: ItemRec) => i.postId === p.id && i.kind === kind;
+    let err: Result;
+    if (prev) {
+      setItems(is => is.filter(i => !same(i)));
+      err = await removeItem(user.id, p.id, kind);
+      if (err) setItems(is => [prev, ...is.filter(i => !same(i))]);
+    } else {
+      const tmp: ItemRec = { ...itemFromPost(p, kind), id: `tmp-${key}`, created: Date.now() };
+      setItems(is => [tmp, ...is.filter(i => !same(i))]);
+      const rec = await addItem(user.id, itemFromPost(p, kind));
+      err = typeof rec === "string" ? rec : null;
+      setItems(is => typeof rec === "string" ? is.filter(i => i.id !== tmp.id) : is.map(i => i.id === tmp.id ? rec : i));
+    }
+    pending.current.delete(key);
+    if (err) say(err);
+    return err;
+  };
+
   const deleteUser = async (id: string): Promise<Result> => {
     if (users.find(u => u.id === id)?.role === "admin") return "No se puede eliminar a un admin.";
     const pu = users, pp = posts;
@@ -125,7 +159,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <C.Provider value={{ ready, user, users, posts, login, register, logout, addPost, deletePost, deleteUser, respected, toggleRespect, reload, postOpen, setPostOpen }}>
+    <C.Provider value={{ ready, user, users, posts, login, register, logout, addPost, deletePost, deleteUser, respected, toggleRespect, items, owned, wish, has, toggleItem, reload, postOpen, setPostOpen }}>
       {children}
     </C.Provider>
   );

@@ -14,11 +14,3 @@ export const POSTS = [
   { a: "Sofía Reyes", u: "@sofi.customs", c: "r/Customs", t: "hace 2 h", min: 120, sc: "Diecast / 1:64", tags: ["Custom", "Datsun"], ti: "Bluebird 510 con franjas rojas.", d: "Calcas hechas en casa y un lavado oscuro para resaltar las líneas de la carrocería.", r: 310, m: 9, h: 350, f: 0, img: "Datsun Bluebird 510" }
 ];
 export const PEOPLE = [["Diego Vega", "JDM · 326 piezas"], ["Lucía Montes", "LEGO · 82 sets"], ["Sofía Reyes", "Customs · 147 piezas"]];
-export const PIECES = [
-  { n: "Nissan Skyline GT-R R34", m: "Hot Wheels · 1:64", e: "Custom", h: 270, w: 0 },
-  { n: "Porsche 911 Turbo", m: "LEGO Icons · 1:16", e: "MOC", h: 28, w: 0 },
-  { n: "Datsun Bluebird 510", m: "Hot Wheels · 1:64", e: "En caja", h: 350, w: 0 },
-  { n: "Millennium Falcon", m: "LEGO Star Wars · 75375", e: "Sellado", h: 215, w: 1 },
-  { n: "Volkswagen Beetle", m: "Matchbox · 1:64 · 1971", e: "Restaurado", h: 40, w: 0 },
-  { n: "Ferrari F40", m: "Hot Wheels · 1:64 · 1992", e: "Buscando", h: 0, w: 1 }
-];
