@@ -1,14 +1,11 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { Odometer } from "./Odometer";
 import { SplitText } from "./SplitText";
 import { Avatar, Icon } from "./ui";
-import { ago } from "@/lib/store";
-
-const DAY = 86400000;
-const DAYS = 14;
+import { adminMetrics, ago, type Metrics } from "@/lib/store";
 
 /* Botón de dos pasos: primero "Eliminar", luego "¿Seguro?" */
 function Danger({ label, onRun }: { label: string; onRun: () => void }) {
@@ -20,34 +17,25 @@ function Danger({ label, onRun }: { label: string; onRun: () => void }) {
   );
 }
 
-/* Cuenta cuántas fechas caen en cada uno de los últimos DAYS días (el último es hoy). */
-function perDay(times: number[], now: number) {
-  const start = new Date(now); start.setHours(0, 0, 0, 0);
-  const first = start.getTime() - (DAYS - 1) * DAY;
-  const out = Array.from({ length: DAYS }, (_, i) => ({ t: first + i * DAY, n: 0 }));
-  for (const t of times) {
-    const i = Math.floor((t - first) / DAY);
-    if (i >= 0 && i < DAYS) out[i].n++;
-  }
-  return out;
-}
+/* "2026-12-08" → "8 dic" (se arma como fecha local para que no cambie de día) */
+const label = (day: string) => {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("es", { day: "numeric", month: "short" });
+};
 
-const label = (t: number) => new Date(t).toLocaleDateString("es", { day: "numeric", month: "short" });
-
-function Activity({ posts, users }: { posts: number[]; users: number[] }) {
-  const [now] = useState(() => Date.now());
-  const p = perDay(posts, now), u = perDay(users, now);
-  const max = Math.max(1, ...p.map(d => d.n), ...u.map(d => d.n));
+function Activity({ days }: { days: Metrics["activity"] }) {
+  const max = Math.max(1, ...days.map(d => Math.max(d.posts, d.users)));
+  const last = days.length - 1;
   return (
-    <div className="chart" role="img" aria-label={`Actividad de los últimos ${DAYS} días`}>
+    <div className="chart" role="img" aria-label={`Actividad de los últimos ${days.length} días`}>
       <div className="cols14">
-        {p.map((d, i) => (
-          <div className="col" key={d.t} title={`${label(d.t)}: ${d.n} publicaciones, ${u[i].n} registros`}>
+        {days.map((d, i) => (
+          <div className="col" key={d.day} title={`${label(d.day)}: ${d.posts} publicaciones, ${d.users} registros`}>
             <div className="pair">
-              <i className="a" style={{ height: `${(d.n / max) * 100}%` }} />
-              <i className="b" style={{ height: `${(u[i].n / max) * 100}%` }} />
+              <i className="a" style={{ height: `${(d.posts / max) * 100}%` }} />
+              <i className="b" style={{ height: `${(d.users / max) * 100}%` }} />
             </div>
-            <span>{i % 2 === (DAYS - 1) % 2 ? label(d.t) : ""}</span>
+            <span>{i % 2 === last % 2 ? label(d.day) : ""}</span>
           </div>
         ))}
       </div>
@@ -56,32 +44,48 @@ function Activity({ posts, users }: { posts: number[]; users: number[] }) {
   );
 }
 
+/* Silueta de KPIs, gráfico y paneles mientras llegan las métricas */
+function MetricsSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Cargando métricas">
+      <div className="kpis">{[0, 1, 2, 3, 4].map(i => <i key={i} className="sk h120" />)}</div>
+      <i className="sk w100p h260 mb16" />
+      <div className="panels"><i className="sk h220" /><i className="sk h220" /></div>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const { user, users, posts, deletePost, deleteUser } = useAuth();
-  const [now] = useState(() => Date.now());
-  if (user?.role !== "admin") return null;
+  const [m, setM] = useState<Metrics | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [nonce, setNonce] = useState(0);
+  const admin = user?.role === "admin";
 
-  const week = now - 7 * DAY;
-  const respect = posts.reduce((s, p) => s + p.r, 0);
-  const comments = posts.reduce((s, p) => s + p.m, 0);
-  const newUsers = users.filter(u => u.created > week).length;
-  const newPosts = posts.filter(p => p.created > week).length;
-  const engagement = posts.length ? Math.round((respect + comments) / posts.length) : 0;
+  // Se recalcula al entrar, al reintentar y cuando el admin borra un post o un usuario
+  useEffect(() => {
+    if (!admin) return;
+    let alive = true;
+    adminMetrics()
+      .then(r => { if (alive) { setM(r); setErr(null); } })
+      .catch((e: Error) => { if (alive) setErr(e.message || "No se pudieron cargar las métricas."); });
+    return () => { alive = false; };
+  }, [admin, nonce, posts.length, users.length]);
 
-  const byChannel = Object.entries(
-    posts.reduce<Record<string, number>>((m, p) => { m[p.c] = (m[p.c] || 0) + 1; return m; }, {}),
-  ).sort((a, b) => b[1] - a[1]);
-  const max = Math.max(1, ...byChannel.map(([, n]) => n));
+  if (!admin) return null;
+
+  const retry = () => { setErr(null); setM(null); setNonce(n => n + 1); };
   const countBy = (id: string) => posts.filter(p => p.uid === id).length;
   const recent = [...posts].sort((a, b) => b.created - a.created);
-  const top = [...posts].sort((a, b) => b.r + b.m - (a.r + a.m)).slice(0, 5);
 
-  const kpis: { l: string; n: number; d?: string; ic: string }[] = [
-    { l: "Usuarios", n: users.length, d: `+${newUsers} esta semana`, ic: "users" },
-    { l: "Publicaciones", n: posts.length, d: `+${newPosts} esta semana`, ic: "image" },
-    { l: "Respect total", n: respect, ic: "spark" },
-    { l: "Interacciones por post", n: engagement, d: `${comments} comentarios`, ic: "msg" },
-  ];
+  const kpis: { l: string; n: number; d?: string; ic: string }[] = m ? [
+    { l: "Usuarios", n: m.users, d: `+${m.newUsers} esta semana`, ic: "users" },
+    { l: "Publicaciones", n: m.posts, d: `+${m.newPosts} esta semana`, ic: "image" },
+    { l: "Activos esta semana", n: m.activeWeek, d: "con posts, Respect o comentarios", ic: "user" },
+    { l: "Respect total", n: m.respects, ic: "spark" },
+    { l: "Interacciones por post", n: m.posts ? Math.round((m.respects + m.comments) / m.posts) : 0, d: `${m.comments} comentarios`, ic: "msg" },
+  ] : [];
+  const maxCh = Math.max(1, ...(m?.channels ?? []).map(x => x.n));
 
   return (
     <section className="dash">
@@ -89,56 +93,65 @@ export default function Dashboard() {
         <div>
           <p className="eyebrow">Admin / Unit 00</p>
           <SplitText as="h1" text="Dashboard" />
-          <p className="mu">Resumen de la comunidad. Por ahora los datos viven en este navegador.</p>
+          <p className="mu">Resumen de la comunidad, calculado en la base de datos.</p>
         </div>
         <span className="live mono"><i className="dot" />En vivo</span>
       </div>
 
-      <div className="kpis">
-        {kpis.map(k => (
-          <div className="card kpi" key={k.l}>
-            <span className="kic"><Icon n={k.ic} /></span>
-            <b><Odometer value={k.n} /></b>
-            <span className="kl">{k.l}</span>
-            {k.d && <span className="kd mono">{k.d}</span>}
-          </div>
-        ))}
-      </div>
-
-      <section className="card">
-        <div className="chead"><h3>Actividad</h3><span className="mono mu">Últimos {DAYS} días</span></div>
-        <Activity posts={posts.map(p => p.created)} users={users.filter(u => u.created > 0).map(u => u.created)} />
-      </section>
-
-      <div className="panels">
-        <section className="card">
-          <h3>Publicaciones por canal</h3>
-          <div className="bars">
-            {byChannel.length ? byChannel.map(([c, n]) => (
-              <div className="bar" key={c}>
-                <span>{c}</span>
-                <div className="track"><i style={{ width: `${(n / max) * 100}%` }} /></div>
-                <span>{n}</span>
+      {err && !m ? (
+        <section className="card dash-err" role="alert">
+          <p className="err">No se pudieron cargar las métricas: {err}</p>
+          <button className="btn ghost sm" onClick={retry}>Reintentar</button>
+        </section>
+      ) : !m ? <MetricsSkeleton /> : (
+        <>
+          <div className="kpis">
+            {kpis.map(k => (
+              <div className="card kpi" key={k.l}>
+                <span className="kic"><Icon n={k.ic} /></span>
+                <b><Odometer value={k.n} /></b>
+                <span className="kl">{k.l}</span>
+                {k.d && <span className="kd mono">{k.d}</span>}
               </div>
-            )) : <p className="mu">Aún no hay publicaciones.</p>}
+            ))}
           </div>
-        </section>
 
-        <section className="card">
-          <h3>Top publicaciones</h3>
-          {top.length ? (
-            <ol className="toplist">
-              {top.map((p, i) => (
-                <li key={p.id}>
-                  <span className="rank mono">{String(i + 1).padStart(2, "0")}</span>
-                  <Link href={`/p/${p.id}`}><strong>{p.ti}</strong><span className="mu">{p.a} · {p.c}</span></Link>
-                  <span className="mono grn">{p.r + p.m}</span>
-                </li>
-              ))}
-            </ol>
-          ) : <p className="mu">Aún no hay publicaciones.</p>}
-        </section>
-      </div>
+          <section className="card">
+            <div className="chead"><h3>Actividad</h3><span className="mono mu">Últimos {m.activity.length} días</span></div>
+            <Activity days={m.activity} />
+          </section>
+
+          <div className="panels">
+            <section className="card">
+              <h3>Publicaciones por canal</h3>
+              <div className="bars">
+                {m.channels.length ? m.channels.map(({ c, n }) => (
+                  <div className="bar" key={c}>
+                    <span>{c}</span>
+                    <div className="track"><i style={{ width: `${(n / maxCh) * 100}%` }} /></div>
+                    <span>{n}</span>
+                  </div>
+                )) : <p className="mu">Aún no hay publicaciones.</p>}
+              </div>
+            </section>
+
+            <section className="card">
+              <h3>Top publicaciones</h3>
+              {m.top.length ? (
+                <ol className="toplist">
+                  {m.top.map((p, i) => (
+                    <li key={p.id}>
+                      <span className="rank mono">{String(i + 1).padStart(2, "0")}</span>
+                      <Link href={`/p/${p.id}`}><strong>{p.ti}</strong><span className="mu">{p.a} · {p.c}</span></Link>
+                      <span className="mono grn">{p.score}</span>
+                    </li>
+                  ))}
+                </ol>
+              ) : <p className="mu">Aún no hay publicaciones.</p>}
+            </section>
+          </div>
+        </>
+      )}
 
       <section className="card">
         <h3>Usuarios</h3>
