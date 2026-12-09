@@ -25,6 +25,8 @@ type Ctx = {
   /* Perfiles que sigue el usuario actual (follows) */
   following: Set<string>;
   toggleFollow: (id: string) => Promise<Result>;
+  /* Ajusta el contador de comentarios (comments(count)) de un post tras comentar o borrar */
+  bumpComments: (id: string, d: number) => void;
   reload: () => Promise<void>;
   postOpen: boolean; setPostOpen: (v: boolean) => void;
 };
@@ -168,6 +170,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return err;
   };
 
+  const bumpComments = useCallback((id: string, d: number) =>
+    setPosts(ps => ps.map(p => p.id === id ? { ...p, m: Math.max(0, p.m + d) } : p)), []);
+
   const deleteUser = async (id: string): Promise<Result> => {
     if (users.find(u => u.id === id)?.role === "admin") return "No se puede eliminar a un admin.";
     const pu = users, pp = posts;
@@ -179,7 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <C.Provider value={{ ready, user, users, posts, login, register, logout, addPost, deletePost, deleteUser, respected, toggleRespect, items, owned, wish, has, toggleItem, following, toggleFollow, reload, postOpen, setPostOpen }}>
+    <C.Provider value={{ ready, user, users, posts, login, register, logout, addPost, deletePost, deleteUser, respected, toggleRespect, items, owned, wish, has, toggleItem, following, toggleFollow, bumpComments, reload, postOpen, setPostOpen }}>
       {children}
     </C.Provider>
   );
