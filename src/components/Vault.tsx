@@ -20,7 +20,7 @@ function Find({ p }: { p: PostRec }) {
   const on = respected.has(p.id);
   return (
     <article className="find">
-      <Photo name={p.img} h={p.h} src={p.photo}><span className="tagpill">{p.photo ? "Fresh find" : `${p.r} Respect`}</span></Photo>
+      <Photo name={p.img} h={p.h} src={p.photo}><span className="tagpill">{p.photo ? "Recién llegado" : `${p.r} Respect`}</span></Photo>
       <footer>
         <div><strong><Link href={`/p/${p.id}`}>{p.ti}</Link></strong><span className="mu">{p.sc}</span></div>
         <button className={`icon-btn${on ? " grnw" : ""}`} aria-pressed={on} aria-label={`Dar Respect a ${p.ti}`}
@@ -93,14 +93,13 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
           ? <span className="msg" aria-label={`${p.m} comentarios`}><Icon n="msg" />{p.m}</span>
           : <Link className="msg" href={`/p/${p.id}#comentarios`} aria-label={`${p.m} comentarios`}><Icon n="msg" />{p.m}</Link>}
         <button className={`sq${own ? " on" : ""}`} aria-pressed={own} aria-label="Marcar como tengo" data-tip="¿Lo tienes?" onClick={e => { if (!own && user) flyToGarage(e.currentTarget, () => {}); toggleItem(p, "owned"); }}><Icon n="check" /></button>
-        <button className={`sq wl${wl ? " on" : ""}`} aria-pressed={wl} aria-label="Guardar en wishlist" data-tip="¿Lo buscas?" onClick={() => toggleItem(p, "wishlist")}><Icon n="bookmark" /></button>
+        <button className={`sq wl${wl ? " on" : ""}`} aria-pressed={wl} aria-label="Agregar a lo que busco" data-tip="¿Lo buscas?" onClick={() => toggleItem(p, "wishlist")}><Icon n="bookmark" /></button>
       </div>
     </article>
   );
 }
 
 export default function Vault() {
-  const { say } = useApp();
   const { user, users, posts, respected, setPostOpen, owned, wish, following } = useAuth();
   const [now] = useState(() => Date.now());
   const [tab, setTab] = useState<"all" | "follow" | "new">("all");
@@ -153,21 +152,21 @@ export default function Vault() {
             <Avatar name={user?.name ?? "Coleccionista"} c="lg" />
             <div><strong>{user?.name}</strong><span className="mu">@{user?.handle}</span></div>
           </div>
-          <dl className="stats"><div><dd><Odometer value={owned} /></dd><dt>Owned</dt></div><div><dd><Odometer value={wish} /></dd><dt>Wishlist</dt></div></dl>
+          <dl className="stats"><div><dd><Odometer value={owned} /></dd><dt>Tengo</dt></div><div><dd><Odometer value={wish} /></dd><dt>Busco</dt></div></dl>
         </div>
         <div className="card">
-          <p className="mono">Community channels</p>
+          <p className="mono">Canales</p>
           <ul className="channels">
             {channels.map(([c, n]) => <li key={c}><button className={fc === c ? "on" : undefined} aria-pressed={fc === c} onClick={() => setFc(fc === c ? "" : c)}>{c}<span>{n}</span></button></li>)}
           </ul>
         </div>
-        <p className="mono foot">Built to collect. Not to scroll.<br />CollectorHub / EVA-01 / © 2026</p>
+        <p className="mono foot">Hecho para coleccionar, no para hacer scroll.<br />CollectorHub / EVA-01 / © 2026</p>
       </aside>
 
       <div className="deck">
         <div className="intro">
           <div>
-            <p className="eyebrow"><i className="dot" />The collector network / Unit 01</p>
+            <p className="eyebrow"><i className="dot" />La red de coleccionistas / Unit 01</p>
             <SplitText as="h1" text="Tu obsesión. Tu lugar." />
             <p className="mu">Hallazgos reales. Colecciones únicas. Una comunidad que entiende.</p>
           </div>
@@ -177,7 +176,7 @@ export default function Vault() {
         <div className="searchwrap">
           <label className="search">
             <Icon n="search" />
-            <input id="q" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Busca un modelo, una serie o tu próxima obsesión…" autoComplete="off" />
+            <input id="q" type="search" aria-label="Buscar piezas" value={q} onChange={e => setQ(e.target.value)} placeholder="Busca un modelo, una serie o tu próxima obsesión…" autoComplete="off" />
             <button className={`icon-btn${fOpen || nf ? " on" : ""}`} type="button" aria-label="Filtros" aria-expanded={fOpen} aria-controls="fpanel" onClick={() => setFOpen(!fOpen)}>
               <Icon n="sliders" />{nf > 0 && <b className="badge">{nf}</b>}
             </button>
@@ -233,30 +232,17 @@ export default function Vault() {
             {list.length ? list.map(p => <Post key={p.id} p={p} />)
               : tab === "follow" && !following.size ? <p className="empty">Todavía no sigues a nadie. Encuentra coleccionistas en «Gente de tu escala».</p>
               : tab === "follow" && !q && !nf ? <p className="empty">La gente que sigues todavía no publicó nada.</p>
+              : !posts.length ? <p className="empty">Todavía no hay hallazgos. ¡Comparte el primero!</p>
               : <p className="empty">{q ? <>No hay piezas para «{q}».</> : "No hay piezas con estos filtros."} Prueba con otro modelo o serie.</p>}
             <p className="mono end">Siempre hay una pieza más.</p>
           </section>
 
           <aside className="cab">
-            <section className="card chal">
-              <p className="mono">El reto de la semana</p>
-              <Photo name="Datsun Bluebird 510" h={350} />
-              <span className="tag org">Challenge / 4 días</span>
-              <h3>Pequeño formato.<br />Gran historia.</h3>
-              <p className="mu">Muéstranos la pieza que empezó tu colección. No importa el valor, importa la historia.</p>
-              <p className="part"><Wheel c="sm" />128 coleccionistas dentro</p>
-              <button className="btn ghost" onClick={() => say("Te sumaste al reto. Sube tu pieza cuando quieras.")}>Súmame al reto<Icon n="right" /></button>
-            </section>
             <section className="card">
               <h3>Gente de tu escala</h3>
               {people.length
                 ? <ul className="sugg">{people.map(({ u, s }) => <Person key={u.id} u={u} s={s} onFollow={() => setTouched(t => t.has(u.id) ? t : new Set(t).add(u.id))} />)}</ul>
                 : <p className="mu">Ya sigues a todos. Cuando llegue gente nueva aparecerá aquí.</p>}
-            </section>
-            <section className="card guide">
-              <h3>Del blíster a la vitrina.</h3>
-              <p className="mu">Guías de conservación, fotografía y ese primer wheel swap.</p>
-              <p className="mono">Próximamente</p>
             </section>
           </aside>
         </div>

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { followCounts } from "@/lib/store";
+import { followCounts, listItemsOf, type ItemRec } from "@/lib/store";
 import { Avatar, Icon, Photo } from "./ui";
 import { Odometer } from "./Odometer";
 import { SplitText } from "./SplitText";
@@ -23,6 +23,17 @@ export default function Profile({ handle }: { handle: string }) {
     followCounts(rid, viewer).then(c => { if (live) setCounts({ id: rid, ...c }); }, () => { /* sin contadores */ });
     return () => { live = false; };
   }, [rid, viewer]);
+
+  // Colección pública del perfil (si es privada, la RLS devuelve vacío)
+  const [tab, setTab] = useState<"posts" | "own" | "wish">("posts");
+  const [col, setCol] = useState<{ id: string; items: ItemRec[] } | null>(null);
+  const showCol = !!rec && (rec.pub || rec.id === viewer);
+  useEffect(() => {
+    if (!rid || !showCol) return;
+    let live = true;
+    listItemsOf(rid).then(items => { if (live) setCol({ id: rid, items }); }, () => { if (live) setCol({ id: rid, items: [] }); });
+    return () => { live = false; };
+  }, [rid, showCol]);
 
   if (!name) return (
     <section className="detail">
@@ -68,6 +79,33 @@ export default function Profile({ handle }: { handle: string }) {
         <div><dd><Odometer value={list.reduce((s, p) => s + p.m, 0)} /></dd><dt>Comentarios</dt></div>
       </dl>
 
+      {showCol && (
+        <div className="gtabs" role="tablist">
+          {([["posts", "Publicaciones"], ["own", "Colección"], ["wish", "Busco"]] as const).map(([k, l]) => (
+            <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>{l}</button>
+          ))}
+        </div>
+      )}
+      {!showCol && rec && <p className="mu ptab-note">La colección de {name.split(" ")[0]} es privada.</p>}
+
+      {tab !== "posts" && showCol ? (
+        <div className="ggrid">
+          {!col || col.id !== rid ? <p className="mu" style={{ gridColumn: "1/-1" }}>Cargando colección…</p>
+            : (() => {
+              const its = col.items.filter(i => i.kind === (tab === "own" ? "owned" : "wishlist"));
+              return its.length ? its.map(i => {
+                const body = <>
+                  <Photo name={i.name} h={i.h} src={i.img || posts.find(p => p.id === i.postId)?.photo} />
+                  <div><strong>{i.name}</strong><span className="mu">{i.meta}</span></div>
+                  {i.state && <footer><span className="tag">{i.state}</span></footer>}
+                </>;
+                return i.postId
+                  ? <Link key={i.id} href={`/p/${i.postId}`} className="card piece">{body}</Link>
+                  : <article key={i.id} className="card piece">{body}</article>;
+              }) : <p className="empty" style={{ gridColumn: "1/-1" }}>{tab === "own" ? "Todavía no hay piezas en la colección." : "No está buscando ninguna pieza."}</p>;
+            })()}
+        </div>
+      ) : (
       <div className="ggrid">
         {list.length ? list.map(p => (
           <Link key={p.id} href={`/p/${p.id}`} className="card piece">
@@ -77,6 +115,7 @@ export default function Profile({ handle }: { handle: string }) {
           </Link>
         )) : <p className="empty" style={{ gridColumn: "1/-1" }}>{me ? "Todavía no compartiste ningún hallazgo." : "Todavía no hay publicaciones."}</p>}
       </div>
+      )}
     </section>
   );
 }

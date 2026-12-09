@@ -56,7 +56,7 @@ export function PostModal() {
   return (
     <dialog ref={ref} className="postdlg" aria-labelledby="np-t" onClose={() => setPostOpen(false)}>
       <form method="dialog" className="mrail">
-        <span className="mono grn">New find / Unit 01</span>
+        <span className="mono grn">Nuevo hallazgo / Unit 01</span>
         <button className="icon-btn" aria-label="Cerrar"><Icon n="x" /></button>
       </form>
       <h2 id="np-t">Comparte tu hallazgo</h2>
@@ -87,7 +87,7 @@ export function PostModal() {
           <input type="file" accept="image/*" onChange={pickFile} />
         </label>
         {err && <p className="err" role="alert">{err}</p>}
-        <button className="btn primary" type="submit" disabled={busy}>Publicar</button>
+        <button className="btn primary" type="submit" disabled={busy} aria-busy={busy}>{busy ? "Publicando…" : "Publicar"}</button>
       </form>
     </dialog>
   );

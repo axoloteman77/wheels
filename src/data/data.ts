@@ -1,8 +1,2 @@
-/* Datos de ejemplo. Cuando exista backend, reemplázalos por llamadas a tu API. */
-export const CHANNELS = [["r/HotWheels", "1.2k"], ["r/Customs", "348"], ["r/LEGO", "856"]];
+/* Atajos de búsqueda del Vault. */
 export const CHIPS = ["Mainline", "Custom", "JDM", "LegoStarWars"];
-export const POSTS = [
-  { a: "Diego Vega", u: "@dvega", c: "r/JDM", t: "hace 12 min", min: 12, sc: "Diecast / 1:64", tags: ["Custom", "JDM", "Hot Wheels"], ti: "Midnight Purple. Ahora en 1:64.", d: "Repintado a mano en púrpura perla, ruedas de goma y un acabado satinado que cambia con la luz. Tres fines de semana de trabajo.", r: 248, m: 32, h: 270, f: 1, img: "Nissan Skyline GT-R R34" },
-  { a: "Lucía Montes", u: "@brickbylu", c: "r/LEGO", t: "hace 42 min", min: 42, sc: "LEGO Icons / 1:16", tags: ["MOC", "LEGO", "1.458 piezas"], ti: "Un clásico, ladrillo a ladrillo.", d: "Montaje del Porsche 911 en naranja con interior completo. Lo más difícil fue alinear el alerón trasero.", r: 186, m: 18, h: 28, f: 1, img: "Porsche 911 Turbo" },
-  { a: "Sofía Reyes", u: "@sofi.customs", c: "r/Customs", t: "hace 2 h", min: 120, sc: "Diecast / 1:64", tags: ["Custom", "Datsun"], ti: "Bluebird 510 con franjas rojas.", d: "Calcas hechas en casa y un lavado oscuro para resaltar las líneas de la carrocería.", r: 310, m: 9, h: 350, f: 0, img: "Datsun Bluebird 510" }
-];

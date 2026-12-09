@@ -135,3 +135,19 @@ a.card.piece{transition:transform .15s,border-color .15s}
 .cmts .icon-btn{width:36px;height:36px}
 .cform{display:grid;gap:10px;margin-top:12px}
 .cform .btn{justify-self:end}
+
+/* Pantallas táctiles: todo lo que se toca mide al menos 44px (WCAG 2.5.5) */
+@media (pointer:coarse){
+  .chip,.feedtabs button,.gtabs button,.more,.link,.btn.sm,.menu a,.menu button,td .link{min-height:44px}
+}
+
+/* Error de carga con reintento */
+.loaderr{width:min(560px,calc(100% - 32px));margin:24px auto 0}
+
+/* Privacidad de la colección (Garage) */
+.privacy{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-6px 0 18px;padding:12px 16px}
+.privacy p{margin:0;font-size:14px}
+.privacy small{display:block;color:var(--mu);font-size:12px}
+.profile .gtabs{margin:0 20px 18px}
+.ptab-note{margin:0 20px 18px;font-size:14px}
+@media (max-width:860px){.profile .gtabs,.ptab-note{margin-left:8px;margin-right:8px}}
