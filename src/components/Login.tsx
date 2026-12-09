@@ -7,14 +7,22 @@ export default function Login() {
   const [mode, setMode] = useState<"in" | "up">("in");
   const [name, setName] = useState("");
   const [handle, setHandle] = useState("");
+  const [email, setEmail] = useState("");
   const [pass, setPass] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setErr(mode === "in" ? login(handle, pass) : register(name, handle, pass));
+    if (busy) return;
+    setBusy(true); setErr(null); setInfo(null);
+    const res = mode === "in" ? await login(email, pass) : await register(name, handle, email, pass);
+    setBusy(false);
+    if (res === "confirm") { setInfo("Cuenta creada. Te enviamos un correo para confirmarla; después inicia sesión."); setMode("in"); }
+    else setErr(res);
   };
-  const swap = (m: "in" | "up") => { setMode(m); setErr(null); };
+  const swap = (m: "in" | "up") => { setMode(m); setErr(null); setInfo(null); };
 
   return (
     <section className="authpage">
@@ -33,16 +41,24 @@ export default function Login() {
               <input value={name} onChange={e => setName(e.target.value)} autoComplete="name" />
             </label>
           )}
-          <label className="field">Usuario
-            <input value={handle} onChange={e => setHandle(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} />
+          {mode === "up" && (
+            <label className="field">Usuario
+              <input value={handle} onChange={e => setHandle(e.target.value)} autoComplete="nickname" autoCapitalize="none" spellCheck={false} placeholder="tu.usuario" />
+            </label>
+          )}
+          <label className="field">Correo
+            <input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" autoCapitalize="none" spellCheck={false} />
           </label>
           <label className="field">Contraseña
             <input type="password" value={pass} onChange={e => setPass(e.target.value)} autoComplete={mode === "in" ? "current-password" : "new-password"} />
           </label>
           {err && <p className="err" role="alert">{err}</p>}
-          <button className="btn primary" type="submit">{mode === "in" ? "Entrar" : "Crear cuenta"}</button>
+          {info && <p className="mu" role="status">{info}</p>}
+          <button className="btn primary" type="submit" disabled={busy} aria-busy={busy}>
+            {busy ? "Un momento…" : mode === "in" ? "Entrar" : "Crear cuenta"}
+          </button>
         </form>
-        <p className="mono note">Por ahora los datos se guardan solo en este navegador.</p>
+        <p className="mono note">Tu cuenta y tu colección se guardan en la nube.</p>
       </div>
     </section>
   );
