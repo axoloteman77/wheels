@@ -1,8 +1,9 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "@/context/AppContext";
+import { checkHandle, checkName, checkSignup, normHandle } from "@/lib/validate";
 import {
-  addItem, adminDeleteUser, setCollectionPublic, follow, listMyFollows, unfollow, createPost, itemFromPost, listMyItems, removeItem, giveRespect, listMyRespects, listPosts, listProfiles, onAuth, removePost, removeRespect, signIn, signOut, signUp, errMsg,
+  addItem, adminDeleteUser, setCollectionPublic, updateProfile, handleTaken, follow, listMyFollows, unfollow, createPost, itemFromPost, listMyItems, removeItem, giveRespect, listMyRespects, listPosts, listProfiles, onAuth, removePost, removeRespect, signIn, signOut, signUp, errMsg,
   type ItemRec, type Kind, type NewPost, type PostRec, type Result, type UserRec,
 } from "@/lib/store";
 
@@ -31,6 +32,10 @@ type Ctx = {
   /* true si falló la última carga de datos (para mostrar "Reintentar") */
   loadErr: boolean;
   setPublic: (pub: boolean) => Promise<Result>;
+  /* Edita mi perfil (nombre, usuario, avatar: Blob = nueva, null = quitar, undefined = igual) */
+  saveProfile: (d: { name: string; handle: string; avatar?: Blob | null }) => Promise<Result>;
+  /* Foto de perfil de un usuario por id (undefined = iniciales) */
+  avatarOf: (uid: string) => string | undefined;
   postOpen: boolean; setPostOpen: (v: boolean) => void;
 };
 const C = createContext<Ctx | null>(null);
@@ -88,18 +93,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
   const user = uid ? users.find(u => u.id === uid) ?? null : null;
 
+  const saveProfile = async (d: { name: string; handle: string; avatar?: Blob | null }): Promise<Result> => {
+    if (!uid || !user) return "Inicia sesión.";
+    const bad = checkName(d.name) ?? checkHandle(d.handle);
+    if (bad) return bad;
+    const name = d.name.trim(), handle = normHandle(d.handle);
+    if (handle !== user.handle && await handleTaken(handle)) return "Ese usuario ya existe.";
+    const res = await updateProfile(uid, { name, handle, avatar: d.avatar });
+    if (typeof res === "string") return res;
+    setUsers(us => us.map(u => u.id === uid ? { ...u, ...res } : u));
+    // Mis posts muestran mi nombre y @usuario: se actualizan sin recargar
+    setPosts(ps => ps.map(p => p.uid === uid ? { ...p, a: name, u: `@${handle}` } : p));
+    return null;
+  };
+  const avatarOf = (id: string) => users.find(u => u.id === id)?.avatar;
+
   const login = (email: string, pass: string) => {
     if (!email.trim() || !pass) return Promise.resolve("Escribe tu correo y tu contraseña.");
     return signIn(email, pass);
   };
 
   const register = (name: string, handle: string, email: string, pass: string) => {
-    const n = name.trim(), h = handle.trim().toLowerCase();
-    if (n.length < 2) return Promise.resolve("Escribe tu nombre (mínimo 2 letras).");
-    if (!/^[a-z0-9._]{3,20}$/.test(h)) return Promise.resolve("El usuario debe tener de 3 a 20 caracteres: letras, números, punto o guion bajo.");
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return Promise.resolve("Escribe un correo válido.");
-    if (pass.length < 6) return Promise.resolve("La contraseña debe tener al menos 6 caracteres.");
-    return signUp(n, h, email, pass);
+    const bad = checkSignup(name, handle, email, pass);
+    if (bad) return Promise.resolve(bad);
+    return signUp(name.trim(), normHandle(handle), email, pass);
   };
 
   const logout = async () => { await signOut(); };
@@ -197,7 +214,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <C.Provider value={{ ready, user, users, posts, login, register, logout, addPost, deletePost, deleteUser, respected, toggleRespect, items, owned, wish, has, toggleItem, following, toggleFollow, bumpComments, reload, loadErr, setPublic, postOpen, setPostOpen }}>
+    <C.Provider value={{ ready, user, users, posts, login, register, logout, addPost, deletePost, deleteUser, respected, toggleRespect, items, owned, wish, has, toggleItem, following, toggleFollow, bumpComments, reload, loadErr, setPublic, saveProfile, avatarOf, postOpen, setPostOpen }}>
       {children}
     </C.Provider>
   );

@@ -6,6 +6,7 @@ import { followCounts, listItemsOf, type ItemRec } from "@/lib/store";
 import { Avatar, Icon, Photo } from "./ui";
 import { Odometer } from "./Odometer";
 import { SplitText } from "./SplitText";
+import { ProfileEdit } from "./ProfileEdit";
 
 export default function Profile({ handle }: { handle: string }) {
   const { user, users, posts, setPostOpen, following, toggleFollow } = useAuth();
@@ -26,6 +27,7 @@ export default function Profile({ handle }: { handle: string }) {
 
   // Colección pública del perfil (si es privada, la RLS devuelve vacío)
   const [tab, setTab] = useState<"posts" | "own" | "wish">("posts");
+  const [editOpen, setEditOpen] = useState(false);
   const [col, setCol] = useState<{ id: string; items: ItemRec[] } | null>(null);
   const showCol = !!rec && (rec.pub || rec.id === viewer);
   useEffect(() => {
@@ -56,7 +58,7 @@ export default function Profile({ handle }: { handle: string }) {
     <section className="profile">
       <div className="pcover" aria-hidden="true" />
       <div className="phead">
-        <Avatar name={name} c="xl" />
+        <Avatar name={name} c="xl" src={rec?.avatar} />
         <div className="pid">
           <p className="eyebrow">{rec?.role === "admin" ? "Admin" : "Coleccionista"}{since ? ` / desde ${since}` : ""}</p>
           <SplitText as="h1" text={name} />
@@ -65,7 +67,16 @@ export default function Profile({ handle }: { handle: string }) {
             <p className="mu"><b>{followers}</b> seguidor{followers === 1 ? "" : "es"} · <b>{follows}</b> siguiendo</p>
           )}
         </div>
-        {me && <button className="btn primary" onClick={() => setPostOpen(true)}><Icon n="plus" />Compartir hallazgo</button>}
+        {me && (
+          <div className="pacts">
+            <button className="btn ghost" onClick={() => setEditOpen(true)}><Icon n="user" />Editar perfil</button>
+            <button className="btn primary" onClick={() => setPostOpen(true)}><Icon n="plus" />Compartir hallazgo</button>
+          </div>
+        )}
+        {me && editOpen && <ProfileEdit open={editOpen} onClose={() => setEditOpen(false)} />}
+        {!user && rec && (
+          <Link className="btn primary" href={`/login?next=${encodeURIComponent(`/u/${handle}`)}`}><Icon n="plus" />Inicia sesión para seguir</Link>
+        )}
         {!me && rec && user && (
           <button className={`btn ${isF ? "ghost" : "primary"}`} aria-pressed={isF} onClick={() => toggleFollow(rec.id)}>
             <Icon n={isF ? "check" : "plus"} />{isF ? "Siguiendo" : "Seguir"}

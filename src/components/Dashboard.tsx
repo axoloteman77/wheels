@@ -161,7 +161,7 @@ export default function Dashboard() {
             <tbody>
               {users.map(u => (
                 <tr key={u.id}>
-                  <td><span className="cell-user"><Avatar name={u.name} />{u.name}</span></td>
+                  <td><span className="cell-user"><Avatar name={u.name} src={u.avatar} />{u.name}</span></td>
                   <td><Link className="link" href={`/u/${u.handle}`}>@{u.handle}</Link></td>
                   <td><span className={`tag${u.role === "admin" ? " org" : ""}`}>{u.role === "admin" ? "Admin" : "Usuario"}</span></td>
                   <td>{countBy(u.id)}</td>

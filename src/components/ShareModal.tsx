@@ -79,7 +79,7 @@ export function ShareModal() {
           <div className="mast"><strong>CollectorHub</strong><span className="mono">Serie coleccionista / EVA-01</span></div>
           <div className="cbody">
             <div className="crow">
-              <Avatar name={name} />
+              <Avatar name={name} src={user?.avatar} />
               <div><strong>{name}</strong><span className="mono">@{user?.handle}</span></div>
               <Wheel c="sm grnw" />
             </div>

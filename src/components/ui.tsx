@@ -11,8 +11,14 @@ export const Icon = ({ n }: { n: string }) => (
 export const Wheel = ({ c = "" }: { c?: string }) => (
   <svg className={`wheel ${c}`} aria-hidden="true"><use href="#wheel" /></svg>
 );
-export const Avatar = ({ name, c = "" }: { name: string; c?: string }) => (
-  <span className={`avatar ${c}`} aria-hidden="true"><Wheel /><b>{initials(name)}</b></span>
+/* Avatar: la rueda EVA con la foto (si hay) o las iniciales en el centro */
+export const Avatar = ({ name, c = "", src }: { name: string; c?: string; src?: string }) => (
+  <span className={`avatar ${c}`} aria-hidden="true">
+    <Wheel />
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    {src && <img src={src} alt="" loading="lazy" onError={e => { e.currentTarget.style.display = "none"; (e.currentTarget.nextElementSibling as HTMLElement | null)?.removeAttribute("hidden"); }} />}
+    <b hidden={!!src}>{initials(name)}</b>
+  </span>
 );
 
 /* Foto: gradiente de respaldo. Si guardas public/img/<nombre-en-minusculas>.jpg se muestra sola. */

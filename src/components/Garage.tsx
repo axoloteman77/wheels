@@ -32,7 +32,7 @@ export default function Garage() {
 
         <div className="card plate">
           <div className="who">
-            <Avatar name={user?.name ?? "Coleccionista"} c="xl" />
+            <Avatar name={user?.name ?? "Coleccionista"} c="xl" src={user?.avatar} />
             <div><strong className="big">{user?.name}</strong><span className="mu">@{user?.handle}</span></div>
           </div>
           <dl className="stats three">

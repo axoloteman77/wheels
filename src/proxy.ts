@@ -32,7 +32,7 @@ export async function proxy(req: NextRequest) {
   if (path.startsWith("/auth/")) return res;
 
   if (path.startsWith("/garage") || path.startsWith("/dashboard")) {
-    if (!user) return go("/login");
+    if (!user) return go(`/login?next=${encodeURIComponent(path)}`);
     if (path.startsWith("/dashboard")) {
       const { data } = await sb.from("profiles").select("role").eq("id", user.id).single();
       if (data?.role !== "admin") return go("/");
