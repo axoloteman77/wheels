@@ -1,59 +1,129 @@
-/* Capa de localStorage. Cuando exista backend, reemplaza estas funciones por llamadas a la API. */
-import { POSTS } from "@/data/data";
+/* ÚNICA capa de datos: Supabase (Auth + Postgres con RLS).
+   Los componentes no hablan con Supabase directamente: todo pasa por aquí o por AuthContext. */
+import { supabase } from "@/lib/supabase/client";
 
 export type Role = "admin" | "user";
-export type UserRec = { id: string; name: string; handle: string; pass: string; role: Role; created: number };
+export type UserRec = { id: string; name: string; handle: string; role: Role; created: number; avatar?: string };
 export type PostRec = {
   id: string; uid: string; a: string; u: string; c: string; sc: string; tags: string[];
-  ti: string; d: string; r: number; m: number; h: number; img: string; f: number; created: number; photo?: string;
+  ti: string; d: string; r: number; m: number; h: number; img: string; created: number; photo?: string;
 };
 export type NewPost = Pick<PostRec, "ti" | "d" | "c" | "sc" | "tags" | "h" | "img" | "photo">;
 
-const K = { users: "ch_users", session: "ch_session", posts: "ch_posts" };
-const ADMIN: UserRec = { id: "u-admin", name: "Administrador", handle: "admin", pass: "1234", role: "admin", created: 0 };
+/* Resultado de una operación: null = todo bien, texto = mensaje de error para mostrar */
+export type Result = string | null;
 
+const t = (iso: string) => new Date(iso).getTime();
+
+/* Traduce los errores de Supabase/Postgres a algo que se pueda mostrar */
+export function errMsg(e: { message?: string; code?: string } | null | undefined): Result {
+  if (!e) return null;
+  const m = e.message ?? "";
+  if (/Invalid login credentials/i.test(m)) return "Correo o contraseña incorrectos.";
+  if (/Email not confirmed/i.test(m)) return "Confirma tu correo antes de entrar (revisa tu bandeja).";
+  if (/already registered|already been registered/i.test(m)) return "Ya hay una cuenta con ese correo.";
+  if (/Password should be/i.test(m)) return "La contraseña debe tener al menos 6 caracteres.";
+  if (/rate limit/i.test(m)) return "Demasiados intentos. Espera un momento y prueba otra vez.";
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Sin conexión con el servidor. Revisa tu internet.";
+  if (e.code === "23505") return "Eso ya existe.";
+  if (e.code === "42501" || /row-level security/i.test(m)) return "No tienes permiso para hacer eso.";
+  return m || "Algo salió mal. Prueba otra vez.";
+}
+
+/* ───────── Auth ───────── */
+
+export const onAuth = (cb: (uid: string | null) => void) => {
+  const { data } = supabase().auth.onAuthStateChange((_e, s) => cb(s?.user.id ?? null));
+  return () => data.subscription.unsubscribe();
+};
+
+export async function signIn(email: string, pass: string): Promise<Result> {
+  const { error } = await supabase().auth.signInWithPassword({ email: email.trim(), password: pass });
+  return errMsg(error);
+}
+
+/* Devuelve "confirm" si Supabase pide confirmar el correo antes de entrar */
+export async function signUp(name: string, handle: string, email: string, pass: string): Promise<Result | "confirm"> {
+  if (await handleTaken(handle)) return "Ese usuario ya existe.";
+  const { data, error } = await supabase().auth.signUp({
+    email: email.trim(), password: pass, options: { data: { name, handle } },
+  });
+  if (error) return /Database error/i.test(error.message) ? "Ese usuario ya existe." : errMsg(error);
+  return data.session ? null : "confirm";
+}
+
+export async function signOut() { await supabase().auth.signOut(); }
+
+export async function handleTaken(h: string) {
+  const { data } = await supabase().from("profiles").select("id").eq("handle", h).maybeSingle();
+  return !!data;
+}
+
+/* ───────── Perfiles ───────── */
+
+type ProfileRow = { id: string; name: string; handle: string; role: Role; avatar_url: string | null; created_at: string };
+const toUser = (r: ProfileRow): UserRec => ({
+  id: r.id, name: r.name, handle: r.handle, role: r.role, created: t(r.created_at), avatar: r.avatar_url ?? undefined,
+});
+
+export async function listProfiles(): Promise<UserRec[]> {
+  const { data, error } = await supabase().from("profiles").select("*").order("created_at");
+  if (error) throw error;
+  return (data as ProfileRow[]).map(toUser);
+}
+
+export async function adminDeleteUser(id: string): Promise<Result> {
+  const { error } = await supabase().rpc("admin_delete_user", { target: id });
+  return errMsg(error);
+}
+
+/* ───────── Publicaciones ───────── */
+
+const POST_SEL = "*, author:profiles(name, handle), respects(count), comments(count)";
+type PostRow = {
+  id: string; user_id: string | null; author_name: string | null; author_handle: string | null;
+  channel: string; scale: string; tags: string[]; title: string; body: string; hue: number; img: string;
+  photo: string | null; created_at: string;
+  author: { name: string; handle: string } | null;
+  respects: { count: number }[]; comments: { count: number }[];
+};
+const toPost = (r: PostRow): PostRec => ({
+  id: r.id, uid: r.user_id ?? "seed",
+  a: r.author?.name ?? r.author_name ?? "Coleccionista",
+  u: `@${r.author?.handle ?? r.author_handle ?? "anon"}`,
+  c: r.channel, sc: r.scale, tags: r.tags, ti: r.title, d: r.body, h: r.hue, img: r.img,
+  photo: r.photo ?? undefined, created: t(r.created_at),
+  r: r.respects[0]?.count ?? 0, m: r.comments[0]?.count ?? 0,
+});
+
+export async function listPosts(): Promise<PostRec[]> {
+  const { data, error } = await supabase().from("posts").select(POST_SEL).order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data as unknown as PostRow[]).map(toPost);
+}
+
+export async function createPost(uid: string, p: NewPost): Promise<PostRec | string> {
+  const { data, error } = await supabase().from("posts").insert({
+    user_id: uid, channel: p.c, scale: p.sc, tags: p.tags, title: p.ti, body: p.d, hue: p.h, img: p.img, photo: p.photo ?? null,
+  }).select(POST_SEL).single();
+  if (error) return errMsg(error)!;
+  return toPost(data as unknown as PostRow);
+}
+
+export async function removePost(id: string): Promise<Result> {
+  const { error, count } = await supabase().from("posts").delete({ count: "exact" }).eq("id", id);
+  return error ? errMsg(error) : count === 0 ? "No tienes permiso para eliminarla." : null;
+}
+
+/* Última vez que el usuario abrió las notificaciones (estado de interfaz, se queda en el navegador) */
 function read<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
+  try { const raw = localStorage.getItem(key); return raw ? (JSON.parse(raw) as T) : fallback; } catch { return fallback; }
 }
-function write(key: string, v: unknown): boolean {
-  try { localStorage.setItem(key, JSON.stringify(v)); return true; } catch { return false; }
-}
-
-export function loadUsers(): UserRec[] {
-  let u = read<UserRec[]>(K.users, []);
-  if (!u.some(x => x.role === "admin")) { u = [ADMIN, ...u]; write(K.users, u); }
-  return u;
-}
-export const saveUsers = (u: UserRec[]) => write(K.users, u);
-
-export function loadPosts(): PostRec[] {
-  const p = read<PostRec[] | null>(K.posts, null);
-  if (p) return p;
-  const seed: PostRec[] = POSTS.map((s, i) => ({
-    id: `seed-${i}`, uid: "seed", a: s.a, u: s.u, c: s.c, sc: s.sc, tags: s.tags, ti: s.ti, d: s.d,
-    r: s.r, m: s.m, h: s.h, img: s.img, f: s.f, created: Date.now() - s.min * 60000,
-  }));
-  write(K.posts, seed);
-  return seed;
-}
-export const savePosts = (p: PostRec[]) => write(K.posts, p);
-
-export const loadSession = () => read<string | null>(K.session, null);
-export function saveSession(id: string | null) {
-  try { if (id) localStorage.setItem(K.session, JSON.stringify(id)); else localStorage.removeItem(K.session); } catch { /* sin acceso */ }
-}
-
-/* Última vez que el usuario abrió las notificaciones */
 export const loadSeen = (uid: string) => read<number>(`ch_seen_${uid}`, 0);
-export const saveSeen = (uid: string, t: number) => write(`ch_seen_${uid}`, t);
+export const saveSeen = (uid: string, v: number) => { try { localStorage.setItem(`ch_seen_${uid}`, JSON.stringify(v)); } catch { /* sin acceso */ } };
 
-export function ago(t: number) {
-  const m = Math.max(0, Math.round((Date.now() - t) / 60000));
+export function ago(v: number) {
+  const m = Math.max(0, Math.round((Date.now() - v) / 60000));
   if (m < 1) return "hace un momento";
   if (m < 60) return `hace ${m} min`;
   const h = Math.round(m / 60);

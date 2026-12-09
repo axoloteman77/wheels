@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CollectorHub · Mapa de arquitectura</title>
+<style>
+:root{
+  --bg:#0b0914;--s1:#141020;--s2:#1b1429;--s3:#2d1f3d;--line:#3a2a52;--tx:#f1ecf8;--mu:#a89bbd;
+  --ui:#b98cf0;--logic:#ffb02e;--data:#39d98a;--config:#5ab0ff;--test:#ff6b8b;
+  --dep:#cfb0f2;--user:#39ff14;--risk:#ff5c5c;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:grid;grid-template-columns:300px 1fr 340px;grid-template-rows:auto 1fr;height:100vh;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+header{grid-column:1/-1;display:flex;align-items:center;gap:16px;padding:12px 18px;border-bottom:1px solid var(--line);background:var(--s1)}
+header h1{font-size:17px;font-weight:650}
+header .sub{color:var(--mu);font:12px var(--mono)}
+header .hint{margin-left:auto;color:var(--mu);font-size:12px}
+aside{overflow:auto;padding:14px;background:var(--s1);border-right:1px solid var(--line)}
+#detail{border-right:0;border-left:1px solid var(--line)}
+h2{font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin:18px 0 8px}
+h2:first-child{margin-top:0}
+.search{display:flex;align-items:center;gap:8px;background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:0 10px}
+.search:focus-within{border-color:var(--ui)}
+.search input{flex:1;min-width:0;height:38px;background:none;border:0;outline:0;color:var(--tx);font:inherit}
+#results{display:grid;gap:2px;margin-top:6px}
+#results button{text-align:left;padding:6px 8px;border-radius:7px;font:12px var(--mono);color:var(--mu)}
+#results button:hover{background:var(--s3);color:var(--tx)}
+.mode{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--s2);width:100%;text-align:left}
+.mode .sw{width:34px;height:20px;border-radius:10px;background:var(--s3);position:relative;flex:none;transition:.2s}
+.mode .sw::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--mu);transition:.2s}
+.mode[aria-pressed=true]{border-color:var(--risk)}
+.mode[aria-pressed=true] .sw{background:var(--risk)}
+.mode[aria-pressed=true] .sw::after{left:17px;background:#fff}
+.mode small{display:block;color:var(--mu);font-size:12px}
+.legend{display:grid;gap:4px}
+.legend div{display:flex;align-items:center;gap:8px;font-size:13px}
+.legend i{width:12px;height:12px;border-radius:3px;flex:none}
+.legend span{margin-left:auto;color:var(--mu);font:12px var(--mono)}
+.legend .edge{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mu)}
+.legend .edge svg{flex:none}
+.tasks{display:grid;gap:4px}
+.tasks button{text-align:left;padding:8px 10px;border-radius:8px;border:1px solid transparent;font-size:13px}
+.tasks button:hover{background:var(--s2)}
+.tasks button.on{background:var(--s2);border-color:var(--logic)}
+.tasks button b{display:block;font-weight:600}
+.tasks button small{color:var(--mu)}
+main{position:relative;overflow:hidden;background:radial-gradient(circle at 1px 1px,#221a33 1px,transparent 0) 0 0/22px 22px}
+svg#g{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+svg#g.panning{cursor:grabbing}
+.colh{font:600 11px var(--mono);letter-spacing:.08em;fill:var(--mu);text-transform:uppercase}
+.edge{fill:none;stroke:#4a3a63;stroke-width:1.3;transition:opacity .2s,stroke .2s}
+.edge.imp{stroke-dasharray:4 4}
+.node{cursor:pointer;transition:opacity .2s}
+.node rect.box{fill:var(--s1);stroke:var(--line);stroke-width:1.2;rx:9}
+.node rect.bar{rx:2}
+.node text{font:12px var(--mono);fill:var(--tx);pointer-events:none}
+.node text.k{font-size:10px;fill:var(--mu)}
+.node.ext rect.box{stroke-dasharray:4 3}
+.node.warn rect.box{stroke:#ff7a1a}
+.node:hover rect.box{stroke:var(--tx)}
+.dim .node:not(.hl){opacity:.18}
+.dim .edge:not(.hl){opacity:.06}
+.node.sel rect.box{stroke:#fff;stroke-width:2.4}
+.node.isdep rect.box{stroke:var(--dep);stroke-width:2}
+.node.isuser rect.box{stroke:var(--user);stroke-width:2}
+.node.risk rect.box{stroke:var(--risk);stroke-width:2.2;fill:#2a1420}
+.node.task rect.box{stroke:var(--logic);stroke-width:2.2}
+.node.match rect.box{stroke:#fff;stroke-dasharray:none}
+.edge.out{stroke:var(--dep);stroke-width:2}
+.edge.in{stroke:var(--user);stroke-width:2}
+.edge.rk{stroke:var(--risk);stroke-width:2}
+.zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
+.zoom button{width:36px;height:36px;border-radius:9px;background:var(--s2);border:1px solid var(--line);font-size:16px}
+.zoom button:hover{background:var(--s3)}
+.banner{position:absolute;left:12px;top:12px;right:12px;padding:10px 14px;border-radius:10px;background:rgba(42,20,32,.94);border:1px solid var(--risk);font-size:13px;display:none}
+.banner.show{display:block}
+#detail .empty{color:var(--mu);font-size:13px}
+#detail .path{font:12px var(--mono);color:var(--mu);word-break:break-all}
+#detail h3{font-size:18px;margin:4px 0 6px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:6px;font:11px var(--mono);background:var(--s3)}
+.chip i{width:8px;height:8px;border-radius:2px}
+.sum{margin:10px 0;color:#ddd3ec}
+.note{margin:10px 0;padding:8px 10px;border-radius:8px;background:rgba(255,122,26,.1);border:1px solid rgba(255,122,26,.4);font-size:13px}
+.list{display:grid;gap:2px}
+.list button{display:flex;align-items:center;gap:8px;text-align:left;padding:5px 8px;border-radius:7px;font:12px var(--mono)}
+.list button:hover{background:var(--s2)}
+.list button i{width:8px;height:8px;border-radius:2px;flex:none}
+.list button em{margin-left:auto;font-style:normal;color:var(--mu);font-size:11px}
+.list .none{color:var(--mu);font-size:13px;padding:4px 8px}
+.lvl{font:11px var(--mono);color:var(--risk);margin:8px 0 2px}
+.steps{padding-left:18px;display:grid;gap:4px;font-size:13px;color:#ddd3ec}
+.steps code{font:12px var(--mono);color:var(--dep)}
+@media (max-width:1100px){
+  body{grid-template-columns:260px 1fr;grid-template-rows:auto 1fr auto}
+  #detail{grid-column:1/-1;max-height:38vh;border-left:0;border-top:1px solid var(--line)}
+}
+@media (max-width:720px){
+  body{grid-template-columns:1fr;grid-template-rows:auto auto 60vh auto;overflow:auto;height:auto}
+  aside#left{max-height:none;border-right:0;border-bottom:1px solid var(--line)}
+  header .hint{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>CollectorHub · mapa de arquitectura</h1>
+  <span class="sub">Next.js 16 · React 19 · Supabase</span>
+  <span class="hint">Arrastra para moverte · rueda para zoom · clic en un archivo para ver detalles</span>
+</header>
+
+<aside id="left">
+  <h2>Buscar archivo</h2>
+  <label class="search"><span aria-hidden="true">⌕</span><input id="q" type="search" placeholder="Ej: store, Header, css…" autocomplete="off"></label>
+  <div id="results"></div>
+
+  <h2>Modo</h2>
+  <button class="mode" id="mode" aria-pressed="false">
+    <span class="sw" aria-hidden="true"></span>
+    <span><b>Quiero cambiar X</b><small>Elige un archivo y verás todo lo que podría romperse</small></span>
+  </button>
+
+  <h2>Tipos</h2>
+  <div class="legend" id="legend"></div>
+  <div class="legend" style="margin-top:10px">
+    <div class="edge"><svg width="34" height="8"><line x1="0" y1="4" x2="34" y2="4" stroke="#8a78a8" stroke-width="1.6"/></svg>import directo</div>
+    <div class="edge"><svg width="34" height="8"><line x1="0" y1="4" x2="34" y2="4" stroke="#8a78a8" stroke-width="1.6" stroke-dasharray="4 4"/></svg>dependencia implícita (clases CSS, íconos, env, BD)</div>
+  </div>
+
+  <h2>¿Dónde hago el cambio?</h2>
+  <div class="tasks" id="tasks"></div>
+</aside>
+
+<main>
+  <svg id="g" role="img" aria-label="Grafo de dependencias entre archivos"><g id="vp"></g></svg>
+  <div class="banner" id="banner"></div>
+  <div class="zoom">
+    <button id="zin" aria-label="Acercar">+</button>
+    <button id="zout" aria-label="Alejar">−</button>
+    <button id="zfit" aria-label="Ver todo">⤢</button>
+  </div>
+</main>
+
+<aside id="detail"><p class="empty">Haz clic en un archivo del grafo, búscalo o elige una tarea de la lista para ver sus detalles.</p></aside>
+
+<script>
+/* ===================== DATOS (sacados del repo el 8 dic 2026) ===================== */
+const TYPES = {
+  ui:     { name: "UI (páginas, componentes, estilos)", color: "var(--ui)",     hex: "#b98cf0" },
+  logic:  { name: "Lógica / estado",                    color: "var(--logic)",  hex: "#ffb02e" },
+  data:   { name: "Datos / API",                        color: "var(--data)",   hex: "#39d98a" },
+  config: { name: "Configuración",                      color: "var(--config)", hex: "#5ab0ff" },
+  test:   { name: "Tests",                              color: "var(--test)",   hex: "#ff6b8b" },
+};
+const COLS = ["Configuración", "Rutas (app/)", "Componentes", "Piezas y estilos", "Estado y lógica", "Datos y backend"];
+
+// [id, ruta, tipo, columna, resumen, nota opcional, externo?]
+const N = [
+  ["package.json", "package.json", "config", 0, "Dependencias (next, react, @supabase/*, html-to-image) y scripts dev / build / lint."],
+  ["next.config.ts", "next.config.ts", "config", 0, "Configuración de Next: Turbopack pasa los .css por el loader de Tailwind (aunque no se usan clases de Tailwind)."],
+  ["tsconfig.json", "tsconfig.json", "config", 0, "TypeScript estricto y alias @/* → src/*. Todos los imports con @ dependen de esto."],
+  ["eslint.config.mjs", "eslint.config.mjs", "config", 0, "Reglas de lint de Next (core-web-vitals + typescript)."],
+  ["next-env.d.ts", "next-env.d.ts", "config", 0, "Tipos generados por Next. No se edita a mano."],
+  [".env.local", ".env.local", "config", 0, "Debería tener NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY.", "No existe todavía en la carpeta: sin él, supabase/client.ts lanza un error y la app no carga datos.", true],
+  ["CLAUDE.md", "CLAUDE.md", "config", 0, "Contexto del proyecto para Claude Code: stack, convenciones, estado y plan."],
+  ["animations.css (raíz)", "animations.css", "ui", 0, "Copia de src/app/animations.css en la raíz del proyecto.", "Nadie lo importa: parece un duplicado olvidado."],
+
+  ["layout.tsx", "src/app/layout.tsx", "ui", 1, "Raíz de la app: carga los 4 CSS, las fuentes, los providers (AppContext y AuthContext) y los elementos globales (Sprite, Loader, Toast, modales)."],
+  ["page.tsx (/)", "src/app/page.tsx", "ui", 1, "Ruta / → muestra el feed Collector Vault."],
+  ["login/page.tsx", "src/app/login/page.tsx", "ui", 1, "Ruta /login → pantalla de inicio de sesión y registro."],
+  ["garage/page.tsx", "src/app/garage/page.tsx", "ui", 1, "Ruta /garage → Mi Garage (pide sesión en proxy.ts)."],
+  ["dashboard/page.tsx", "src/app/dashboard/page.tsx", "ui", 1, "Ruta /dashboard → panel de admin (pide rol admin en proxy.ts)."],
+  ["p/[id]/page.tsx", "src/app/p/[id]/page.tsx", "ui", 1, "Ruta dinámica /p/:id → detalle de una publicación."],
+  ["u/[handle]/page.tsx", "src/app/u/[handle]/page.tsx", "ui", 1, "Ruta dinámica /u/:handle → perfil público."],
+
+  ["AppFrame.tsx", "src/components/AppFrame.tsx", "ui", 2, "Envuelve todas las páginas: redirige según la sesión, muestra el Skeleton mientras carga y pone el Header y el BottomNav.", "Repite en el cliente la protección de rutas que ahora también hace proxy.ts."],
+  ["Header.tsx", "src/components/Header.tsx", "ui", 2, "Barra superior y navegación móvil (BottomNav), con la campana de notificaciones (Bell) y el enlace a tu perfil."],
+  ["Shell.tsx", "src/components/Shell.tsx", "ui", 2, "Loader inicial, Toast (mensajes) y Skeleton de carga."],
+  ["Sprite.tsx", "src/components/Sprite.tsx", "ui", 2, "Define todos los íconos SVG (<symbol id=\"i-…\">) y la rueda que usa el resto de la app."],
+  ["ScrollWheel.tsx", "src/components/ScrollWheel.tsx", "ui", 2, "Rueda decorativa de fondo que gira con el scroll."],
+  ["PostModal.tsx", "src/components/PostModal.tsx", "ui", 2, "Formulario para publicar un hallazgo: título, canal, serie, etiquetas y foto reducida."],
+  ["ShareModal.tsx", "src/components/ShareModal.tsx", "ui", 2, "Card del coleccionista para compartir: copia el enlace y descarga el PNG de 1080×1350 con html-to-image."],
+  ["Login.tsx", "src/components/Login.tsx", "ui", 2, "Formulario de iniciar sesión y crear cuenta (correo, usuario, contraseña) contra Supabase Auth."],
+  ["Vault.tsx", "src/components/Vault.tsx", "ui", 2, "Feed principal: buscador y filtros, Caza del Día, tabs, el componente Post (menú ···, Respect, tengo y wishlist) y la barra lateral."],
+  ["Garage.tsx", "src/components/Garage.tsx", "ui", 2, "Mi Garage: estadísticas, colección y wishlist (todavía de data.ts) y tus publicaciones."],
+  ["Dashboard.tsx", "src/components/Dashboard.tsx", "ui", 2, "Panel de admin: KPIs, gráfico de actividad de 14 días, posts por canal, top publicaciones y tablas de usuarios y posts."],
+  ["PostDetail.tsx", "src/components/PostDetail.tsx", "ui", 2, "Página de una publicación: reutiliza el Post de Vault, con 'Sobre la pieza', comentarios y más del autor."],
+  ["Profile.tsx", "src/components/Profile.tsx", "ui", 2, "Perfil público: portada, avatar, estadísticas y grilla de publicaciones."],
+
+  ["Menu.tsx", "src/components/Menu.tsx", "ui", 3, "Popover reutilizable (usePopover + Menu) que se cierra al hacer clic afuera o con Escape."],
+  ["ui.tsx", "src/components/ui.tsx", "ui", 3, "Piezas base: Icon, Wheel, Avatar, Photo (gradiente, imagen o foto subida) y la animación spin."],
+  ["Odometer.tsx", "src/components/Odometer.tsx", "ui", 3, "Contador animado tipo odómetro, usado en estadísticas y KPIs."],
+  ["SplitText.tsx", "src/components/SplitText.tsx", "ui", 3, "Títulos con animación letra por letra."],
+  ["Magnetic.tsx", "src/components/Magnetic.tsx", "ui", 3, "Efecto magnético en los botones principales."],
+  ["globals.css", "src/app/globals.css", "ui", 3, "Variables de color y tipografía (:root) y estilos base del feed, cards, garage, modales y responsive."],
+  ["animations.css", "src/app/animations.css", "ui", 3, "Animaciones: odómetro, loader, SplitText."],
+  ["pages.css", "src/app/pages.css", "ui", 3, "Formularios, login, publicar y dashboard (KPIs, barras, tablas)."],
+  ["extras.css", "src/app/extras.css", "ui", 3, "Menús, notificaciones, filtros, gráfico, detalle, perfil y skeleton."],
+
+  ["AppContext.tsx", "src/context/AppContext.tsx", "logic", 4, "Estado de interfaz: toast (say), modal de compartir y contadores Owned y Wishlist.", "Owned (124) y Wishlist (15) siguen siendo números fijos; collection_items aún no se usa."],
+  ["AuthContext.tsx", "src/context/AuthContext.tsx", "logic", 4, "Sesión, usuario actual, perfiles y posts. Expone login, register, addPost y deletePost (optimistas) a toda la app."],
+  ["proxy.ts", "src/proxy.ts", "logic", 4, "El middleware de Next 16: refresca la sesión de Supabase en el servidor y protege /garage (sesión) y /dashboard (admin)."],
+  ["flyTo.ts", "src/lib/flyTo.ts", "logic", 4, "Animación de 'volar al Garage' al marcar una pieza como tenida."],
+  ["image.ts", "src/lib/image.ts", "logic", 4, "Reduce las fotos (máx. 960 px, JPEG) antes de guardarlas."],
+
+  ["store.ts", "src/lib/store.ts", "data", 5, "La única capa de datos: auth (signIn/signUp/onAuth), perfiles, posts con conteo de respects y comments, mensajes de error y helpers (ago, loadSeen)."],
+  ["supabase/client.ts", "src/lib/supabase/client.ts", "data", 5, "Cliente de Supabase para el navegador (singleton). Lee las claves de .env.local."],
+  ["supabase/server.ts", "src/lib/supabase/server.ts", "data", 5, "Cliente de Supabase para el servidor (cookies).", "Todavía no lo importa nadie: queda listo para Server Components o Actions."],
+  ["data.ts", "src/data/data.ts", "data", 5, "Datos de ejemplo: FINDS, PIECES, PEOPLE, CHIPS (y POSTS, que ya no se usa).", "Caza del Día, Gente de tu escala y la colección del Garage todavía son datos fijos de aquí."],
+  ["html-to-image", "node_modules/html-to-image", "logic", 5, "Librería externa que convierte la card en imagen. Se carga solo al pulsar Descargar PNG.", null, true],
+  ["Supabase (BD+Auth)", "proyecto en supabase.com", "data", 5, "Postgres con RLS: profiles, posts, respects, comments, follows y collection_items. Incluye Auth.", null, true],
+  ["init.sql", "supabase/migrations/20261208000000_init.sql", "data", 5, "Crea las tablas, los índices, las políticas RLS, el trigger handle_new_user y las funciones is_admin y admin_delete_user."],
+];
+
+// [de, a, implícita?]  → "de" depende de "a"
+const E = [
+  ["layout.tsx","globals.css"],["layout.tsx","animations.css"],["layout.tsx","pages.css"],["layout.tsx","extras.css"],
+  ["layout.tsx","AppContext.tsx"],["layout.tsx","AuthContext.tsx"],["layout.tsx","Sprite.tsx"],["layout.tsx","ScrollWheel.tsx"],
+  ["layout.tsx","AppFrame.tsx"],["layout.tsx","Shell.tsx"],["layout.tsx","ShareModal.tsx"],["layout.tsx","PostModal.tsx"],
+  ["page.tsx (/)","Vault.tsx"],["login/page.tsx","Login.tsx"],["garage/page.tsx","Garage.tsx"],["dashboard/page.tsx","Dashboard.tsx"],
+  ["p/[id]/page.tsx","PostDetail.tsx"],["u/[handle]/page.tsx","Profile.tsx"],
+  ["AppFrame.tsx","AuthContext.tsx"],["AppFrame.tsx","Header.tsx"],["AppFrame.tsx","Shell.tsx"],
+  ["Dashboard.tsx","AuthContext.tsx"],["Dashboard.tsx","Odometer.tsx"],["Dashboard.tsx","SplitText.tsx"],["Dashboard.tsx","ui.tsx"],["Dashboard.tsx","store.ts"],
+  ["Garage.tsx","data.ts"],["Garage.tsx","ui.tsx"],["Garage.tsx","AppContext.tsx"],["Garage.tsx","AuthContext.tsx"],["Garage.tsx","Odometer.tsx"],["Garage.tsx","Magnetic.tsx"],["Garage.tsx","SplitText.tsx"],
+  ["Header.tsx","ui.tsx"],["Header.tsx","AuthContext.tsx"],["Header.tsx","store.ts"],["Header.tsx","Menu.tsx"],
+  ["Login.tsx","AuthContext.tsx"],
+  ["PostDetail.tsx","AuthContext.tsx"],["PostDetail.tsx","Vault.tsx"],["PostDetail.tsx","ui.tsx"],
+  ["PostModal.tsx","AppContext.tsx"],["PostModal.tsx","AuthContext.tsx"],["PostModal.tsx","ui.tsx"],["PostModal.tsx","image.ts"],
+  ["Profile.tsx","AuthContext.tsx"],["Profile.tsx","ui.tsx"],["Profile.tsx","Odometer.tsx"],["Profile.tsx","SplitText.tsx"],
+  ["ShareModal.tsx","ui.tsx"],["ShareModal.tsx","AppContext.tsx"],["ShareModal.tsx","AuthContext.tsx"],["ShareModal.tsx","Odometer.tsx"],["ShareModal.tsx","Magnetic.tsx"],["ShareModal.tsx","SplitText.tsx"],
+  ["ShareModal.tsx","html-to-image"],
+  ["Shell.tsx","AppContext.tsx"],
+  ["Vault.tsx","data.ts"],["Vault.tsx","ui.tsx"],["Vault.tsx","AppContext.tsx"],["Vault.tsx","AuthContext.tsx"],["Vault.tsx","store.ts"],["Vault.tsx","Odometer.tsx"],["Vault.tsx","Magnetic.tsx"],["Vault.tsx","SplitText.tsx"],["Vault.tsx","flyTo.ts"],["Vault.tsx","Menu.tsx"],
+  ["AuthContext.tsx","AppContext.tsx"],["AuthContext.tsx","store.ts"],
+  ["store.ts","supabase/client.ts"],
+  // implícitas
+  ["ui.tsx","Sprite.tsx",1],
+  ["supabase/client.ts",".env.local",1],["supabase/server.ts",".env.local",1],["proxy.ts",".env.local",1],
+  ["store.ts","Supabase (BD+Auth)",1],["proxy.ts","Supabase (BD+Auth)",1],["Supabase (BD+Auth)","init.sql",1],
+  // clases CSS usadas por cada componente (≥2 clases en común)
+  ...["Dashboard","Garage","Header","Login","PostDetail","PostModal","Profile","ShareModal","Shell","Vault","ui"].map(c=>[c+".tsx","globals.css",1]),
+  ...["Dashboard","Garage","Header","Login","Menu","PostDetail","PostModal","Profile","ShareModal","Shell","Vault","ui"].map(c=>[c+".tsx","extras.css",1]),
+  ...["Dashboard","Header","Login","PostModal","ShareModal","Vault"].map(c=>[c+".tsx","pages.css",1]),
+  ...["Odometer","ShareModal","SplitText"].map(c=>[c+".tsx","animations.css",1]),
+];
+
+const TASKS = [
+  { t: "Cambiar colores o tipografía de toda la app", f: ["globals.css","layout.tsx"],
+    s: ["Colores: variables de <code>:root</code> en globals.css (--bg, --pur, --grn…)", "Fuentes: el &lt;link&gt; de Google Fonts en layout.tsx y --head / --mono en globals.css"] },
+  { t: "Cambiar el estilo de una pantalla", f: ["globals.css","pages.css","extras.css"],
+    s: ["Feed, cards, garage, modales → globals.css", "Login, formularios, dashboard → pages.css", "Menús, notificaciones, filtros, perfil, detalle, skeleton → extras.css", "Busca la clase en el componente (className) y edítala en el CSS correspondiente"] },
+  { t: "Agregar una página o ruta nueva", f: ["layout.tsx","Header.tsx","proxy.ts","AppFrame.tsx"], extra: "Crea src/app/<ruta>/page.tsx y un componente en src/components/",
+    s: ["Crea <code>src/app/&lt;ruta&gt;/page.tsx</code> que importe tu componente", "Añade el enlace en Header.tsx (Header y BottomNav)", "Si necesita sesión: agrégala en proxy.ts y en AppFrame.tsx"] },
+  { t: "Agregar o cambiar un ícono", f: ["Sprite.tsx","ui.tsx"],
+    s: ["Añade un <code>&lt;symbol id=\"i-nombre\"&gt;</code> en Sprite.tsx", "Úsalo con <code>&lt;Icon n=\"nombre\" /&gt;</code>"] },
+  { t: "Agregar un campo a las publicaciones", f: ["init.sql","Supabase (BD+Auth)","store.ts","PostModal.tsx","Vault.tsx","PostDetail.tsx"],
+    s: ["Nueva migración en supabase/migrations/ (alter table posts add column…) y córrela en el SQL Editor", "store.ts: PostRow, toPost, createPost y los tipos PostRec / NewPost", "PostModal.tsx: el input del formulario", "Vault.tsx (Post) y PostDetail.tsx: mostrarlo"] },
+  { t: "Modificar la base de datos (tabla nueva, columnas, permisos)", f: ["init.sql","Supabase (BD+Auth)","store.ts","AuthContext.tsx"],
+    s: ["No edites la migración vieja si ya la corriste: crea una nueva con fecha posterior", "Políticas RLS en el mismo SQL", "Funciones nuevas en store.ts y, si toda la app las necesita, exponlas en AuthContext.tsx"] },
+  { t: "Cambiar el login o el registro", f: ["Login.tsx","AuthContext.tsx","store.ts","init.sql"],
+    s: ["Formulario: Login.tsx", "Validaciones: register / login en AuthContext.tsx", "Llamadas a Supabase y mensajes de error: signIn, signUp y errMsg en store.ts", "Qué se guarda al registrarse: trigger handle_new_user en la migración"] },
+  { t: "Proteger rutas o cambiar permisos", f: ["proxy.ts","AppFrame.tsx","init.sql"],
+    s: ["Servidor: proxy.ts (/garage y /dashboard)", "Cliente: redirecciones en AppFrame.tsx", "Datos: políticas RLS en la migración (lo más importante)"] },
+  { t: "Agregar o cambiar métricas del dashboard", f: ["Dashboard.tsx","store.ts","AuthContext.tsx"],
+    s: ["Hoy se calculan en Dashboard.tsx con los posts y usuarios cargados", "Para métricas pesadas: vista o RPC en SQL, una función en store.ts y usarla en Dashboard.tsx"] },
+  { t: "Guardar Respect, tengo, wishlist o seguir", f: ["Vault.tsx","Garage.tsx","AppContext.tsx","store.ts","Supabase (BD+Auth)"],
+    s: ["Las tablas ya existen (respects, collection_items, follows)", "Funciones en store.ts", "Botones en Vault.tsx (Post, Person) y contadores en AppContext.tsx / Garage.tsx"] },
+  { t: "Cambiar textos o datos de ejemplo", f: ["data.ts","Vault.tsx","Garage.tsx"],
+    s: ["Caza del Día, Gente de tu escala, chips y piezas del Garage → data.ts", "Textos fijos (títulos, frases) → directamente en Vault.tsx o Garage.tsx"] },
+  { t: "Cambiar la card para compartir o el PNG", f: ["ShareModal.tsx","globals.css","html-to-image"],
+    s: ["Contenido y exportación: ShareModal.tsx", "Estilos de la card: clases .blister, .mast, .cbody… en globals.css"] },
+  { t: "Cambiar mensajes de error", f: ["store.ts","AuthContext.tsx"],
+    s: ["Errores de Supabase traducidos: errMsg en store.ts", "Validaciones de formulario: AuthContext.tsx"] },
+  { t: "Notificaciones", f: ["Header.tsx","store.ts"],
+    s: ["Componente Bell en Header.tsx", "'Visto por última vez': loadSeen / saveSeen en store.ts"] },
+  { t: "Configurar las claves de Supabase", f: [".env.local","supabase/client.ts","supabase/server.ts","proxy.ts"],
+    s: ["Crea .env.local con NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY", "Reinicia npm run dev después de cambiarlo"] },
+];
+
+/* ===================== MODELO ===================== */
+const nodes = N.map(([id, path, type, col, sum, note, ext]) => ({ id, path, type, col, sum, note, ext, out: [], in: [] }));
+const byId = Object.fromEntries(nodes.map(n => [n.id, n]));
+const edges = E.map(([a, b, imp]) => {
+  const e = { a: byId[a], b: byId[b], imp: !!imp };
+  if (!e.a || !e.b) console.warn("arista rota", a, b);
+  e.a.out.push(e); e.b.in.push(e);
+  return e;
+});
+
+/* ===================== LAYOUT ===================== */
+const W = 160, H = 36, CX = 200, RY = 48, TOP = 64;
+const perCol = COLS.map((_, c) => nodes.filter(n => n.col === c));
+const maxRows = Math.max(...perCol.map(l => l.length));
+perCol.forEach((list, c) => {
+  const off = (maxRows - list.length) * RY / 2;
+  list.forEach((n, i) => { n.x = 40 + c * CX; n.y = TOP + off + i * RY; });
+});
+const totalW = 40 + (COLS.length - 1) * CX + W + 40, totalH = TOP + maxRows * RY + 30;
+
+/* ===================== RENDER ===================== */
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("g"), vp = document.getElementById("vp");
+const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; };
+
+COLS.forEach((c, i) => { const t = el("text", { x: 40 + i * CX, y: 36, class: "colh" }, vp); t.textContent = c; });
+const gE = el("g", {}, vp), gN = el("g", {}, vp);
+
+function edgePath(e) {
+  const a = e.a, b = e.b;
+  let x1 = a.x + W, y1 = a.y + H / 2, x2 = b.x, y2 = b.y + H / 2;
+  if (b.col < a.col) { x1 = a.x; x2 = b.x + W; }
+  else if (b.col === a.col) { x1 = a.x + W; x2 = b.x + W; const dx = 60 + Math.abs(y2 - y1) * .15; return `M${x1},${y1} C${x1 + dx},${y1} ${x2 + dx},${y2} ${x2},${y2}`; }
+  const mx = (x1 + x2) / 2;
+  return `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
+}
+edges.forEach(e => { e.el = el("path", { class: "edge" + (e.imp ? " imp" : ""), d: edgePath(e) }, gE); });
+
+nodes.forEach(n => {
+  const g = el("g", { class: "node" + (n.ext ? " ext" : "") + (n.note ? " warn" : ""), transform: `translate(${n.x},${n.y})`, tabindex: 0, role: "button", "aria-label": n.id }, gN);
+  el("rect", { class: "box", width: W, height: H }, g);
+  el("rect", { class: "bar", x: 6, y: 8, width: 4, height: H - 16, fill: TYPES[n.type].hex }, g);
+  const t = el("text", { x: 18, y: 16 }, g); t.textContent = n.id.length > 21 ? n.id.slice(0, 20) + "…" : n.id;
+  const k = el("text", { x: 18, y: 29, class: "k" }, g);
+  k.textContent = `${n.out.length} dep · ${n.in.length} usan${n.note ? " · ⚠" : ""}`;
+  n.el = g;
+  g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); select(n); } });
+  g.addEventListener("pointerdown", ev => startNodeDrag(ev, n));
+});
+
+/* ===================== PAN / ZOOM / DRAG ===================== */
+let view = { x: 0, y: 0, k: 1 }, moved = false;
+const apply = () => vp.setAttribute("transform", `translate(${view.x},${view.y}) scale(${view.k})`);
+function fit() {
+  const r = svg.getBoundingClientRect();
+  const k = Math.min(r.width / totalW, r.height / totalH, 1.3);
+  view = { k, x: (r.width - totalW * k) / 2, y: Math.max(0, (r.height - totalH * k) / 2) };
+  apply();
+}
+function zoomAt(f, cx, cy) {
+  const k = Math.min(3, Math.max(.25, view.k * f));
+  view.x = cx - (cx - view.x) * (k / view.k); view.y = cy - (cy - view.y) * (k / view.k); view.k = k; apply();
+}
+svg.addEventListener("wheel", e => { e.preventDefault(); const r = svg.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+let pan = null;
+svg.addEventListener("pointerdown", e => { if (e.target.closest(".node")) return; pan = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }; moved = false; svg.classList.add("panning"); svg.setPointerCapture(e.pointerId); });
+svg.addEventListener("pointermove", e => {
+  if (pan) { const dx = e.clientX - pan.x, dy = e.clientY - pan.y; if (Math.abs(dx) + Math.abs(dy) > 3) moved = true; view.x = pan.vx + dx; view.y = pan.vy + dy; apply(); }
+  if (drag) { const dx = (e.clientX - drag.x) / view.k, dy = (e.clientY - drag.y) / view.k; if (Math.abs(dx) + Math.abs(dy) > 3) moved = true; drag.n.x = drag.nx + dx; drag.n.y = drag.ny + dy; drag.n.el.setAttribute("transform", `translate(${drag.n.x},${drag.n.y})`); [...drag.n.in, ...drag.n.out].forEach(e => e.el.setAttribute("d", edgePath(e))); }
+});
+const endPan = () => { pan = null; drag = null; svg.classList.remove("panning"); };
+svg.addEventListener("pointerup", () => {
+  if (drag && !moved) select(drag.n);          // clic en un archivo
+  else if (pan && !moved) clearSel();           // clic en el fondo
+  endPan();
+});
+svg.addEventListener("pointercancel", endPan);
+let drag = null;
+function startNodeDrag(e, n) { e.stopPropagation(); drag = { n, x: e.clientX, y: e.clientY, nx: n.x, ny: n.y }; moved = false; svg.setPointerCapture(e.pointerId); }
+document.getElementById("zin").onclick = () => { const r = svg.getBoundingClientRect(); zoomAt(1.2, r.width / 2, r.height / 2); };
+document.getElementById("zout").onclick = () => { const r = svg.getBoundingClientRect(); zoomAt(1 / 1.2, r.width / 2, r.height / 2); };
+document.getElementById("zfit").onclick = fit;
+addEventListener("resize", fit);
+
+/* ===================== RESALTADO ===================== */
+let riskMode = false, current = null;
+const detail = document.getElementById("detail"), banner = document.getElementById("banner");
+const CLS = ["hl", "sel", "isdep", "isuser", "risk", "task", "match", "out", "in", "rk"];
+function reset() {
+  svg.classList.remove("dim");
+  nodes.forEach(n => n.el.classList.remove(...CLS));
+  edges.forEach(e => e.el.classList.remove(...CLS));
+  banner.classList.remove("show");
+  document.querySelectorAll(".tasks button").forEach(b => b.classList.remove("on"));
+}
+function clearSel() { reset(); current = null; detail.innerHTML = '<p class="empty">Haz clic en un archivo del grafo, búscalo o elige una tarea de la lista para ver sus detalles.</p>'; }
+
+function impact(n) { // todo lo que depende (directa o indirectamente) de n
+  const lvl = new Map([[n, 0]]), q = [n], via = [];
+  while (q.length) { const c = q.shift(); for (const e of c.in) { via.push(e); if (!lvl.has(e.a)) { lvl.set(e.a, lvl.get(c) + 1); q.push(e.a); } } }
+  return { lvl, via };
+}
+
+const dot = n => `<i style="background:${TYPES[n.type].hex}"></i>`;
+const item = (n, em = "") => `<button data-id="${n.id}">${dot(n)}${n.id}${em ? `<em>${em}</em>` : ""}</button>`;
+function listOf(arr, emptyTxt) { return arr.length ? `<div class="list">${arr.join("")}</div>` : `<p class="list"><span class="none">${emptyTxt}</span></p>`; }
+
+function select(n) {
+  reset(); current = n; svg.classList.add("dim");
+  n.el.classList.add("hl", "sel");
+  let html = `<p class="path">${n.path}</p><h3>${n.id}</h3><span class="chip">${dot(n)}${TYPES[n.type].name}</span>
+    <p class="sum">${n.sum}</p>${n.note ? `<p class="note">⚠ ${n.note}</p>` : ""}`;
+
+  if (riskMode) {
+    const { lvl, via } = impact(n);
+    via.forEach(e => e.el.classList.add("hl", "rk"));
+    const hit = [...lvl.keys()].filter(x => x !== n);
+    hit.forEach(x => x.el.classList.add("hl", "risk"));
+    banner.innerHTML = `<b>Si cambias ${n.id}</b>, revisa ${hit.length} archivo${hit.length === 1 ? "" : "s"} (en rojo). Los más cercanos son los que más riesgo tienen.`;
+    banner.classList.add("show");
+    const groups = {};
+    hit.forEach(x => (groups[lvl.get(x)] ??= []).push(x));
+    html += `<h2>Podría romperse</h2>` + (hit.length ? Object.keys(groups).sort((a, b) => a - b).map(d =>
+      `<p class="lvl">${d == 1 ? "Directo (lo importa o usa)" : `A ${d} pasos`}</p>` + listOf(groups[d].map(x => item(x)), "")).join("")
+      : `<p class="list"><span class="none">Nada depende de este archivo: cambiarlo es seguro para el resto.</span></p>`);
+    if (n.type === "config") html += `<p class="note">Los archivos de configuración afectan al proyecto entero aunque no tengan líneas en el grafo (tsconfig, package.json, next.config). Corre <code>npm run build</code> después de tocarlos.</p>`;
+  } else {
+    n.out.forEach(e => { e.el.classList.add("hl", "out"); e.b.el.classList.add("hl", "isdep"); });
+    n.in.forEach(e => { e.el.classList.add("hl", "in"); e.a.el.classList.add("hl", "isuser"); });
+    html += `<h2>Depende de (${n.out.length})</h2>` + listOf(n.out.map(e => item(e.b, e.imp ? "implícita" : "")), "No importa ningún archivo del proyecto.");
+    html += `<h2>Lo usan (${n.in.length})</h2>` + listOf(n.in.map(e => item(e.a, e.imp ? "implícita" : "")), "Ningún archivo lo usa.");
+    html += `<p class="sum" style="font-size:12px;color:var(--mu)">Morado = de qué depende · Verde = quién lo usa. Activa "Quiero cambiar X" para ver el impacto completo.</p>`;
+  }
+  detail.innerHTML = html;
+  detail.scrollTop = 0;
+  focusNode(n);
+}
+
+function focusNode(n) {
+  const r = svg.getBoundingClientRect();
+  const sx = n.x * view.k + view.x, sy = n.y * view.k + view.y;
+  if (sx < 0 || sy < 0 || sx > r.width - W * view.k || sy > r.height - H * view.k) { view.x = r.width / 2 - (n.x + W / 2) * view.k; view.y = r.height / 2 - (n.y + H / 2) * view.k; apply(); }
+}
+
+detail.addEventListener("click", e => { const b = e.target.closest("button[data-id]"); if (b) select(byId[b.dataset.id]); });
+
+/* ===================== MODO "QUIERO CAMBIAR X" ===================== */
+const modeBtn = document.getElementById("mode");
+modeBtn.onclick = () => {
+  riskMode = !riskMode; modeBtn.setAttribute("aria-pressed", riskMode);
+  if (current) select(current);
+  else if (riskMode) { banner.textContent = "Modo impacto activo: elige un archivo en el grafo o en el buscador."; banner.classList.add("show"); }
+  else banner.classList.remove("show");
+};
+
+/* ===================== BUSCADOR ===================== */
+const q = document.getElementById("q"), results = document.getElementById("results");
+const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+q.addEventListener("input", () => {
+  const v = norm(q.value.trim());
+  nodes.forEach(n => n.el.classList.remove("match"));
+  if (!v) { results.innerHTML = ""; if (!current) svg.classList.remove("dim"); return; }
+  const hits = nodes.filter(n => norm(n.id + " " + n.path).includes(v));
+  results.innerHTML = hits.length ? hits.slice(0, 12).map(n => `<button data-id="${n.id}">${n.path}</button>`).join("") : '<span class="mu" style="font-size:13px;padding:4px 8px;color:var(--mu)">Sin resultados</span>';
+  if (!current) { svg.classList.add("dim"); nodes.forEach(n => n.el.classList.remove("hl")); }
+  hits.forEach(n => n.el.classList.add("match", "hl"));
+});
+q.addEventListener("keydown", e => { if (e.key === "Enter") { const b = results.querySelector("button"); if (b) select(byId[b.dataset.id]); } });
+results.addEventListener("click", e => { const b = e.target.closest("button"); if (b) select(byId[b.dataset.id]); });
+
+/* ===================== LEYENDA ===================== */
+document.getElementById("legend").innerHTML = Object.entries(TYPES).map(([k, t]) => {
+  const c = nodes.filter(n => n.type === k).length;
+  return `<div><i style="background:${t.hex}"></i>${t.name}<span>${c}</span></div>` + (k === "test" && !c ? `<div style="color:var(--mu);font-size:12px;padding-left:20px">No hay tests en el proyecto todavía.</div>` : "");
+}).join("") + `<div style="color:var(--mu);font-size:12px">Borde naranja = archivo con advertencia · borde punteado = externo o sin crear</div>`;
+
+/* ===================== TAREAS ===================== */
+const tasksEl = document.getElementById("tasks");
+tasksEl.innerHTML = TASKS.map((t, i) => `<button data-i="${i}"><b>${t.t}</b><small>${t.f.length} archivo${t.f.length === 1 ? "" : "s"}</small></button>`).join("");
+tasksEl.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const t = TASKS[b.dataset.i];
+  reset(); current = null; svg.classList.add("dim"); b.classList.add("on");
+  fit();
+  const fs = t.f.map(id => byId[id]);
+  fs.forEach(n => n.el.classList.add("hl", "task"));
+  edges.forEach(e => { if (fs.includes(e.a) && fs.includes(e.b)) e.el.classList.add("hl"); });
+  detail.innerHTML = `<p class="path">¿Dónde hago el cambio?</p><h3>${t.t}</h3>
+    <ol class="steps">${t.s.map(x => `<li>${x}</li>`).join("")}</ol>
+    ${t.extra ? `<p class="note">${t.extra}</p>` : ""}
+    <h2>Archivos que se tocan</h2>${listOf(fs.map(n => item(n)), "")}
+    <p class="sum" style="font-size:12px;color:var(--mu)">Tip: haz clic en uno y activa "Quiero cambiar X" para ver qué más revisar.</p>`;
+  detail.scrollTop = 0;
+});
+
+fit();
+</script>
+</body>
+</html>

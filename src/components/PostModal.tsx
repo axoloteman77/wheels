@@ -39,11 +39,14 @@ export function PostModal() {
     setBusy(false);
   };
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     if (ti.trim().length < 3) { setErr("Escribe un título de al menos 3 caracteres."); return; }
     const tg = tags.split(",").map(t => t.replace(/^#/, "").trim()).filter(Boolean).slice(0, 4);
-    const res = addPost({ ti: ti.trim(), d: d.trim(), c, sc, tags: tg.length ? tg : ["Hallazgo"], h: hue(ti), img: ti.trim(), photo });
+    setBusy(true);
+    const res = await addPost({ ti: ti.trim(), d: d.trim(), c, sc, tags: tg.length ? tg : ["Hallazgo"], h: hue(ti), img: ti.trim(), photo });
+    setBusy(false);
     if (res) { setErr(res); return; }
     say("Publicación subida.");
     setTi(""); setD(""); setTags(""); setPhoto(undefined); setErr(null);

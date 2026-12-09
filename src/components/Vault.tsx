@@ -67,7 +67,7 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
             <button role="menuitem" onClick={() => { copy(); close(); }}><Icon n="link" />Copiar enlace</button>
             {mine && (
               <button role="menuitem" className="bad" onBlur={() => setSure(false)}
-                onClick={() => { if (sure) { deletePost(p.id); say("Publicación eliminada."); close(); } else setSure(true); }}>
+                onClick={() => { if (sure) { close(); deletePost(p.id).then(err => { if (!err) say("Publicación eliminada."); }); } else setSure(true); }}>
                 <Icon n="trash" />{sure ? "Toca otra vez para eliminar" : "Eliminar"}
               </button>
             )}
@@ -110,7 +110,7 @@ export default function Vault() {
   // "Para ti": por Respect, pero lo publicado en la última hora sube al principio
   const score = (p: PostRec) => p.r + (now - p.created < 3600000 ? 1000 : 0);
   const list = posts
-    .filter(p => (tab !== "follow" || p.f) && (!fc || p.c === fc) && (!fs || p.sc === fs)
+    .filter(p => tab !== "follow" && (!fc || p.c === fc) && (!fs || p.sc === fs)
       && (!t || flat([p.a, p.ti, p.c, p.sc, ...p.tags].join(" ")).includes(t)))
     .sort(tab === "new" ? (a, b) => b.created - a.created : (a, b) => score(b) - score(a));
 

@@ -1,20 +1,21 @@
 "use client";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { useApp } from "@/context/AppContext";
 import {
-  loadPosts, loadSession, loadUsers, savePosts, saveSession, saveUsers,
-  type NewPost, type PostRec, type UserRec,
+  adminDeleteUser, createPost, listPosts, listProfiles, onAuth, removePost, signIn, signOut, signUp, errMsg,
+  type NewPost, type PostRec, type Result, type UserRec,
 } from "@/lib/store";
-
-type Result = string | null; // null = todo bien, texto = mensaje de error
 
 type Ctx = {
   ready: boolean; user: UserRec | null; users: UserRec[]; posts: PostRec[];
-  login: (handle: string, pass: string) => Result;
-  register: (name: string, handle: string, pass: string) => Result;
-  logout: () => void;
-  addPost: (p: NewPost) => Result;
-  deletePost: (id: string) => void;
-  deleteUser: (id: string) => void;
+  login: (email: string, pass: string) => Promise<Result>;
+  /* "confirm" = la cuenta se creó pero hay que confirmar el correo */
+  register: (name: string, handle: string, email: string, pass: string) => Promise<Result | "confirm">;
+  logout: () => Promise<void>;
+  addPost: (p: NewPost) => Promise<Result>;
+  deletePost: (id: string) => Promise<Result>;
+  deleteUser: (id: string) => Promise<Result>;
+  reload: () => Promise<void>;
   postOpen: boolean; setPostOpen: (v: boolean) => void;
 };
 const C = createContext<Ctx | null>(null);
@@ -26,75 +27,82 @@ export function useAuth() {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [ready, setReady] = useState(false);
+  const { say } = useApp();
+  // undefined = todavía no sabemos si hay sesión
+  const [uid, setUid] = useState<string | null | undefined>(undefined);
+  const [loadedFor, setLoadedFor] = useState<string | null | undefined>(undefined);
   const [users, setUsers] = useState<UserRec[]>([]);
   const [posts, setPosts] = useState<PostRec[]>([]);
-  const [uid, setUid] = useState<string | null>(null);
   const [postOpen, setPostOpen] = useState(false);
 
-  // localStorage solo existe en el navegador: se lee después de montar
+  useEffect(() => onAuth(setUid), []);
+
+  const fetchAll = useCallback(() => Promise.all([listProfiles(), listPosts()]), []);
+
+  // Cada vez que cambia la sesión se recargan perfiles y publicaciones
   useEffect(() => {
-    setUsers(loadUsers());
-    setPosts(loadPosts());
-    setUid(loadSession());
-    setReady(true);
-  }, []);
+    if (uid === undefined) return;
+    let live = true;
+    fetchAll()
+      .then(([u, p]) => { if (live) { setUsers(u); setPosts(p); } })
+      .catch(e => { if (live) say(`No se pudieron cargar los datos: ${errMsg(e)}`); })
+      .finally(() => { if (live) setLoadedFor(uid); });
+    return () => { live = false; };
+  }, [uid, fetchAll, say]);
 
-  const user = users.find(u => u.id === uid) ?? null;
+  const reload = useCallback(async () => {
+    try { const [u, p] = await fetchAll(); setUsers(u); setPosts(p); }
+    catch (e) { say(`No se pudieron cargar los datos: ${errMsg(e as Error)}`); }
+  }, [fetchAll, say]);
 
-  const login = (handle: string, pass: string) => {
-    const h = handle.trim().toLowerCase();
-    const u = users.find(x => x.handle === h && x.pass === pass);
-    if (!u) return "Usuario o contraseña incorrectos.";
-    setUid(u.id);
-    saveSession(u.id);
-    return null;
+  const ready = uid !== undefined && loadedFor === uid;
+  const user = uid ? users.find(u => u.id === uid) ?? null : null;
+
+  const login = (email: string, pass: string) => {
+    if (!email.trim() || !pass) return Promise.resolve("Escribe tu correo y tu contraseña.");
+    return signIn(email, pass);
   };
 
-  const register = (name: string, handle: string, pass: string) => {
+  const register = (name: string, handle: string, email: string, pass: string) => {
     const n = name.trim(), h = handle.trim().toLowerCase();
-    if (n.length < 2) return "Escribe tu nombre (mínimo 2 letras).";
-    if (!/^[a-z0-9._]{3,20}$/.test(h)) return "El usuario debe tener de 3 a 20 caracteres: letras, números, punto o guion bajo.";
-    if (pass.length < 4) return "La contraseña debe tener al menos 4 caracteres.";
-    if (users.some(u => u.handle === h)) return "Ese usuario ya existe.";
-    const u: UserRec = { id: `u-${Date.now().toString(36)}`, name: n, handle: h, pass, role: "user", created: Date.now() };
-    const next = [...users, u];
-    if (!saveUsers(next)) return "No se pudo guardar. Revisa el espacio del navegador.";
-    setUsers(next);
-    setUid(u.id);
-    saveSession(u.id);
-    return null;
+    if (n.length < 2) return Promise.resolve("Escribe tu nombre (mínimo 2 letras).");
+    if (!/^[a-z0-9._]{3,20}$/.test(h)) return Promise.resolve("El usuario debe tener de 3 a 20 caracteres: letras, números, punto o guion bajo.");
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return Promise.resolve("Escribe un correo válido.");
+    if (pass.length < 6) return Promise.resolve("La contraseña debe tener al menos 6 caracteres.");
+    return signUp(n, h, email, pass);
   };
 
-  const logout = () => { setUid(null); saveSession(null); };
+  const logout = async () => { await signOut(); };
 
-  const addPost = (d: NewPost) => {
+  const addPost = async (d: NewPost): Promise<Result> => {
     if (!user) return "Inicia sesión para publicar.";
-    const rec: PostRec = {
-      ...d, id: `p-${Date.now().toString(36)}`, uid: user.id, a: user.name, u: `@${user.handle}`,
-      r: 0, m: 0, f: 0, created: Date.now(),
-    };
-    const next = [rec, ...posts];
-    if (!savePosts(next)) return "No hay espacio en el navegador. Prueba con una foto más pequeña.";
-    setPosts(next);
+    const rec = await createPost(user.id, d);
+    if (typeof rec === "string") return rec;
+    setPosts(ps => [rec, ...ps]);
     return null;
   };
 
-  const deletePost = (id: string) => {
-    const next = posts.filter(p => p.id !== id);
-    savePosts(next);
-    setPosts(next);
+  // Optimista: desaparece al instante y vuelve si el servidor dice que no
+  const deletePost = async (id: string): Promise<Result> => {
+    const prev = posts;
+    setPosts(ps => ps.filter(p => p.id !== id));
+    const err = await removePost(id);
+    if (err) { setPosts(prev); say(err); }
+    return err;
   };
 
-  const deleteUser = (id: string) => {
-    if (users.find(u => u.id === id)?.role === "admin") return;
-    const nu = users.filter(u => u.id !== id), np = posts.filter(p => p.uid !== id);
-    saveUsers(nu); savePosts(np);
-    setUsers(nu); setPosts(np);
+  const deleteUser = async (id: string): Promise<Result> => {
+    if (users.find(u => u.id === id)?.role === "admin") return "No se puede eliminar a un admin.";
+    const pu = users, pp = posts;
+    setUsers(us => us.filter(u => u.id !== id));
+    setPosts(ps => ps.filter(p => p.uid !== id));
+    const err = await adminDeleteUser(id);
+    if (err) { setUsers(pu); setPosts(pp); say(err); }
+    return err;
   };
 
   return (
-    <C.Provider value={{ ready, user, users, posts, login, register, logout, addPost, deletePost, deleteUser, postOpen, setPostOpen }}>
+    <C.Provider value={{ ready, user, users, posts, login, register, logout, addPost, deletePost, deleteUser, reload, postOpen, setPostOpen }}>
       {children}
     </C.Provider>
   );
