@@ -47,7 +47,7 @@ export default function Login() {
             </label>
           )}
           <label className="field">Correo
-            <input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" autoCapitalize="none" spellCheck={false} />
+            <input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder="tu@correo.com" />
           </label>
           <label className="field">Contraseña
             <input type="password" value={pass} onChange={e => setPass(e.target.value)} autoComplete={mode === "in" ? "current-password" : "new-password"} />
