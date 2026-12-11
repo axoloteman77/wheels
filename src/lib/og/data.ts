@@ -1,6 +1,7 @@
 /* Datos mínimos para la vista previa al compartir (título, autor, foto). Nunca lanzan error:
    si no hay conexión o no existe, devuelven null y se usa la vista previa genérica. */
 import { supabasePublic } from "@/lib/supabase/public";
+import { HANDLE_RE } from "@/lib/validate";
 
 export type OgPost = { title: string; body: string; author: string; handle: string; channel: string; scale: string; photo: string | null; hue: number };
 export type OgProfile = { name: string; handle: string; avatar: string | null; posts: number };
@@ -25,7 +26,7 @@ export async function ogPost(id: string): Promise<OgPost | null> {
 
 export async function ogProfile(handle: string): Promise<OgProfile | null> {
   const sb = supabasePublic();
-  if (!sb || !/^[a-z0-9._]{3,20}$/.test(handle)) return null;
+  if (!sb || !HANDLE_RE.test(handle)) return null;
   try {
     const { data } = await sb.from("profiles").select("id, name, handle, avatar_url").eq("handle", handle).maybeSingle();
     if (!data) return null;

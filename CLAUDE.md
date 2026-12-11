@@ -65,6 +65,8 @@ tests/              Vitest
 - **Editar perfil** (`ProfileEdit.tsx`, botón en mi perfil): nombre, usuario y avatar. El avatar va al bucket `posts` en `{uid}/avatar.jpg` (upsert) con `?v=timestamp`. `Avatar` acepta `src` y, si la foto no carga, vuelve a las iniciales. `avatarOf(uid)` en `AuthContext`.
 - **Notificaciones reales** (`Bell` en `Header.tsx`): `listNotifications` calcula al vuelo Respect y comentarios en mis posts y nuevos seguidores (sin tabla). Se recargan al abrir y cada 60 s con la pestaña visible; el contador de no leídas usa `ch_seen_<uid>`.
 - **Quitado**: la bitácora y el reto ya no existen en la interfaz.
+- **@usuario**: admite a-z, 0-9, ñ, `.`, `_` y `-` (3 a 20, en minúsculas y NFC). Regla en `validate.ts` (`HANDLE_RE`) y en la base (`profiles_handle_check`, migración `20261211000000_handle_chars.sql`): las dos tienen que coincidir. `checkHandle` dice qué carácter sobra.
+- **Fotos**: GIF se sube tal cual (animado, máx. 5 MB, `.gif`); JPG/PNG/WebP/AVIF se reducen a JPEG con fondo oscuro; HEIC muestra cómo resolverlo. Bucket con `image/jpeg` e `image/gif` (migración `20261209010000_storage_formats.sql`).
 - Hecho en lo visual: menú "···" en posts, filtros, campana, `/p/[id]`, `/u/[handle]`, skeleton de carga, accesibilidad y textos en español.
 
 ## Hacia dónde vamos
