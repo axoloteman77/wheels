@@ -87,7 +87,8 @@ export function ProfileEdit({ open, onClose }: { open: boolean; onClose: () => v
           <input value={name} maxLength={60} onChange={e => setName(e.target.value)} autoComplete="name" />
         </label>
         <label className="field">Usuario
-          <input value={handle} maxLength={20} onChange={e => setHandle(e.target.value)} autoCapitalize="none" spellCheck={false} />
+          <input value={handle} maxLength={20} onChange={e => setHandle(e.target.value)} autoCapitalize="none" spellCheck={false} aria-describedby="pe-h-hint" />
+          <small id="pe-h-hint" className="hint">Letras, números, ñ, punto, guion o guion bajo · 3 a 20</small>
         </label>
         {handle.trim().toLowerCase() !== user.handle && (
           <p className="mu note-sm">Tu perfil pasará a estar en /u/{handle.trim().toLowerCase() || "…"}. Los enlaces viejos dejarán de funcionar.</p>

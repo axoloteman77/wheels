@@ -65,3 +65,4 @@ td{padding:10px 12px;border-bottom:1px solid var(--s3);vertical-align:middle}
   .row2{grid-template-columns:1fr}
 }
 .drop small{display:block;margin-top:4px;font-size:12px;color:var(--mu)}
+.field .hint{display:block;margin-top:6px;font-size:12px;color:var(--mu)}

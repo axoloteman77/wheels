@@ -1,8 +1,12 @@
 /* Validaciones puras (sin React ni Supabase): las usan los formularios y se prueban con Vitest.
    Devuelven null si todo está bien o el mensaje de error para mostrar. */
 
-export const HANDLE_RE = /^[a-z0-9._]{3,20}$/;
-export const normHandle = (h: string) => h.trim().toLowerCase();
+/* @usuario: va en la URL (/u/usuario), así que solo letras sin tilde, ñ, números, punto, guion y guion bajo.
+   Debe coincidir con el check de profiles.handle en la base (migración 20261211000000_handle_chars.sql). */
+export const HANDLE_RE = /^[a-z0-9ñ._-]{3,20}$/;
+const HANDLE_CHAR = /[a-z0-9ñ._-]/;
+// NFC: la "ñ" puede llegar como "n" + tilde combinada; así siempre es un solo carácter
+export const normHandle = (h: string) => h.normalize("NFC").trim().toLowerCase();
 
 export function checkName(name: string): string | null {
   const n = name.trim();
@@ -12,7 +16,14 @@ export function checkName(name: string): string | null {
 }
 
 export function checkHandle(handle: string): string | null {
-  return HANDLE_RE.test(normHandle(handle)) ? null : "El usuario debe tener de 3 a 20 caracteres: letras, números, punto o guion bajo.";
+  const h = normHandle(handle);
+  if (HANDLE_RE.test(h)) return null;
+  const bad = [...h].find(c => !HANDLE_CHAR.test(c));
+  if (bad) {
+    const shown = bad === " " ? "el espacio" : /[áéíóúü]/.test(bad) ? `la «${bad}» (usa la letra sin tilde)` : `«${bad}»`;
+    return `El usuario no puede llevar ${shown}. Usa letras, números, ñ, punto (.), guion (-) o guion bajo (_).`;
+  }
+  return [...h].length < 3 ? "El usuario debe tener al menos 3 caracteres." : "El usuario puede tener hasta 20 caracteres.";
 }
 
 export function checkEmail(email: string): string | null {

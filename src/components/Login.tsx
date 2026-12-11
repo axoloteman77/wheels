@@ -64,7 +64,8 @@ export default function Login({ error }: { error?: string }) {
           )}
           {mode === "up" && (
             <label className="field">Usuario
-              <input value={handle} onChange={e => setHandle(e.target.value)} autoComplete="nickname" autoCapitalize="none" spellCheck={false} placeholder="tu.usuario" />
+              <input value={handle} onChange={e => setHandle(e.target.value)} autoComplete="nickname" autoCapitalize="none" spellCheck={false} placeholder="tu.usuario" aria-describedby="h-hint" />
+              <small id="h-hint" className="hint">Letras, números, ñ, punto, guion o guion bajo · 3 a 20</small>
             </label>
           )}
           <label className="field">Correo

@@ -12,9 +12,22 @@ describe("registro", () => {
   it("valida el usuario (3-20, a-z 0-9 . _)", () => {
     expect(checkHandle("ab")).not.toBeNull();
     expect(checkHandle("con espacio")).not.toBeNull();
-    expect(checkHandle("Ñandú")).not.toBeNull();
+    expect(checkHandle("Ñandú")).not.toBeNull(); // la ú lleva tilde
     expect(checkHandle("  Mijael.C  ")).toBeNull(); // se normaliza a minúsculas y sin espacios
     expect(normHandle("  Mijael.C ")).toBe("mijael.c");
+  });
+  it("acepta ñ, guion y guion bajo; normaliza la ñ compuesta", () => {
+    expect(checkHandle("muñeco-77")).toBeNull();
+    expect(checkHandle("ESPAÑA_hw")).toBeNull();
+    expect(normHandle("mun\u0303eco")).toBe("muñeco"); // n + tilde combinada → ñ
+    expect(checkHandle("mun\u0303eco")).toBeNull();
+  });
+  it("dice qué carácter no se permite", () => {
+    expect(checkHandle("mi usuario")).toMatch(/espacio/);
+    expect(checkHandle("josé")).toMatch(/«é».*sin tilde/);
+    expect(checkHandle("a@b")).toMatch(/«@»/);
+    expect(checkHandle("ab")).toMatch(/al menos 3/);
+    expect(checkHandle("a".repeat(21))).toMatch(/hasta 20/);
   });
   it("valida correo y contraseña", () => {
     expect(checkEmail("sin-arroba")).not.toBeNull();
