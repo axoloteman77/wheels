@@ -1,5 +1,5 @@
-/* Next 16: el antiguo middleware. Refresca la sesión de Supabase y protege rutas en el servidor:
-   /garage pide sesión y /dashboard pide sesión de admin; /auth/* siempre pasa. */
+/* Next 16: el antiguo middleware. Protege rutas en el servidor (/garage pide sesión, /dashboard pide admin)
+   y refresca la sesión en /auth/* (enlaces de los correos). */
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -41,6 +41,8 @@ export async function proxy(req: NextRequest) {
   return res;
 }
 
+/* Solo donde el servidor necesita la sesión. El resto de páginas no paga una consulta a Supabase en cada clic:
+   en el navegador, el cliente de Supabase ya mantiene y renueva la sesión solo. */
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|img/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: ["/garage/:path*", "/dashboard/:path*", "/auth/:path*"],
 };

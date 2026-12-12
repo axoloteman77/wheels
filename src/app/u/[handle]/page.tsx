@@ -4,6 +4,10 @@ import Profile from "@/components/Profile";
 import { jsonLd, ssrProfile } from "@/lib/ssr";
 import { SITE } from "@/lib/site";
 
+export const revalidate = 60; // el HTML armado se guarda 60 s (lo que cambia después lo trae la app al instante)
+/* Ninguna se arma al compilar: cada una se arma en la primera visita y queda guardada (ISR) */
+export async function generateStaticParams() { return []; }
+
 type Props = { params: Promise<{ handle: string }> };
 
 /* Título y descripción para buscadores y vistas previas (la imagen sale de opengraph-image.tsx) */
