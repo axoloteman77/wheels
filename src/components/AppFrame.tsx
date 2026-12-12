@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { Header, BottomNav } from "./Header";
@@ -33,6 +33,9 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const to = redirect();
 
   useEffect(() => { if (to) router.replace(to); }, [to, router]);
+  // Marca que ya hubo navegación dentro de la app (lo usa "Volver" para regresar al mismo lugar)
+  const first = useRef(path);
+  useEffect(() => { sessionStorage.setItem("ch_nav", path !== first.current ? "1" : "0"); }, [path]);
 
   if (onAuthFlow) return <main>{children}</main>;
   if (!ready && isPublic) return <><Header /><main>{children}</main><Footer /></>;
