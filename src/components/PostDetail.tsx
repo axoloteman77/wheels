@@ -8,6 +8,7 @@ import { Post } from "./Vault";
 import { Offers } from "./Offers";
 import { BackLink } from "./BackLink";
 import { Avatar, Icon, Photo } from "./ui";
+import { catLabel } from "@/lib/categories";
 
 /* Comentarios reales (tabla comments). El contador viene de comments(count) del post. */
 function Comments({ p }: { p: PostRec }) {
@@ -125,8 +126,9 @@ export default function PostDetail({ id, initial }: { id: string; initial?: Post
           <section className="card">
                         {p.d && <p className="desc">{p.d}</p>}
             <dl className="facts">
-              <div><dt>Canal</dt><dd>{p.c}</dd></div>
-              <div><dt>Serie / escala</dt><dd>{p.sc}</dd></div>
+              <div><dt>Categoría</dt><dd>{catLabel(p.c)}</dd></div>
+              <div><dt>{p.c === "autos" ? "Escala" : "Tipo"}</dt><dd>{p.sc}</dd></div>
+              {p.brand && <div><dt>Marca</dt><dd>{p.brand}</dd></div>}
               <div><dt>Respect</dt><dd className="grn">{p.r}</dd></div>
             </dl>
           </section>

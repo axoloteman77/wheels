@@ -11,6 +11,7 @@ import { useApp } from "@/context/AppContext";
 import { themeVars } from "@/lib/theme";
 import { shareLink } from "@/lib/share";
 import { SalePill } from "./Vault";
+import { catShort } from "@/lib/categories";
 
 const noop = () => () => {};
 
@@ -60,7 +61,7 @@ export default function Profile({ handle, initial }: { handle: string; initial?:
   );
 
   const respect = list.reduce((s, p) => s + p.r, 0);
-  const channels = [...new Set(list.map(p => p.c))];
+  const channels = [...new Set(list.map(p => catShort(p.c)))];
   const isF = !!rec && following.has(rec.id);
   const c = rec && counts?.id === rec.id ? counts : null;
   const followers = c ? c.followers + (isF ? 1 : 0) : null;
@@ -153,7 +154,7 @@ export default function Profile({ handle, initial }: { handle: string; initial?:
         {(tab === "sale" ? selling : list).length ? (tab === "sale" ? selling : list).map(p => (
           <Link key={p.id} href={`/p/${p.id}`} className="card piece">
             <Photo name={p.img} h={p.h} src={p.photo}><SalePill p={p} /></Photo>
-            <div><strong>{p.ti}</strong><span className="mu">{p.c} · {p.r} Respect</span></div>
+            <div><strong>{p.ti}</strong><span className="mu">{catShort(p.c)} · {p.r} Respect</span></div>
             <footer><span className="tag">{p.sc}</span></footer>
           </Link>
         )) : <p className="empty" style={{ gridColumn: "1/-1" }}>Sin publicaciones todavía.</p>}

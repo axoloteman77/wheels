@@ -12,9 +12,11 @@ export type PostRec = {
   ti: string; d: string; r: number; m: number; h: number; img: string; created: number; photo?: string;
   /* Venta: en venta, precio en Bs (opcional) y vendido */
   sale: boolean; price?: number; sold: boolean;
+  /* c = categoría (autos, lego…), sc = subcategoría (1:64, Technic…), brand = marca opcional */
+  brand?: string; soldAt?: number; soldPrice?: number;
 };
-export type NewPost = Pick<PostRec, "ti" | "d" | "c" | "sc" | "tags" | "h" | "img" | "photo"> & { sale?: boolean; price?: number | null };
-export type PostPatch = Pick<PostRec, "ti" | "d" | "c" | "sc" | "tags"> & { sale: boolean; price: number | null; sold: boolean };
+export type NewPost = Pick<PostRec, "ti" | "d" | "c" | "sc" | "tags" | "h" | "img" | "photo"> & { sale?: boolean; price?: number | null; brand?: string | null };
+export type PostPatch = Pick<PostRec, "ti" | "d" | "c" | "sc" | "tags"> & { sale: boolean; price: number | null; sold: boolean; brand?: string | null };
 
 /* Resultado de una operación: null = todo bien, texto = mensaje de error para mostrar */
 export type Result = string | null;
@@ -172,6 +174,31 @@ type MetricsRow = {
   channels: { channel: string; n: number }[];
 };
 
+/* Estadísticas del dashboard (solo admin): ventas, mercado, ofertas, lo más buscado, etiquetas, registros, top */
+type CatN = { cat: string; sub: string; n: number; avg: number | null };
+export type Stats = {
+  soldByCat: CatN[]; onSale: number; soldMonth: number; soldTotal: number; soldMonthTotal: number; avgPrice: CatN[];
+  offers: { pending: number; accepted: number; rejected: number; withdrawn: number; posts_with_offers: number; posts_sold: number };
+  wanted: { id: string; title: string; cat: string; sub: string; n: number; on_sale: boolean }[];
+  wantedByCat: { cat: string; n: number }[];
+  tags: { tag: string; now: number; prev: number }[];
+  signups: { day: string; n: number }[]; unconfirmed: number;
+  topUsers: { id: string; name: string; handle: string; posts: number; comments: number; sold: number; score: number }[];
+};
+export async function adminStats(): Promise<Stats> {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const { data, error } = await supabase().rpc("admin_stats", { tz });
+  if (error) throw new Error(/admin_stats/.test(error.message) && /function|schema cache/i.test(error.message) ? "Falta correr la migración de categorías y ventas en Supabase." : errMsg(error)!);
+  const r = data as Record<string, unknown>;
+  const num = (v: unknown) => Number(v ?? 0);
+  return {
+    soldByCat: r.sold_by_cat as CatN[], onSale: num(r.on_sale), soldMonth: num(r.sold_month),
+    soldTotal: num(r.sold_total), soldMonthTotal: num(r.sold_month_total), avgPrice: r.avg_price as CatN[],
+    offers: r.offers as Stats["offers"], wanted: r.wanted as Stats["wanted"], wantedByCat: r.wanted_by_cat as Stats["wantedByCat"],
+    tags: r.tags as Stats["tags"], signups: r.signups as Stats["signups"], unconfirmed: num(r.unconfirmed), topUsers: r.top_users as Stats["topUsers"],
+  };
+}
+
 /* Uso del plan gratis (solo admin). Límites del plan Free de Supabase y de Brevo. */
 export type Usage = { dbBytes: number; storageBytes: number; files: number; users: number; mau: number; emailsToday: number; emailsHour: number };
 export const LIMITS = { dbBytes: 500 * 1024 ** 2, storageBytes: 1024 ** 3, mau: 50000, emailsDay: 300, emailsHour: 30 };
@@ -206,6 +233,7 @@ export type PostRow = {
   channel: string; scale: string; tags: string[]; title: string; body: string; hue: number; img: string;
   photo: string | null; created_at: string;
   for_sale?: boolean; price?: number | string | null; sold?: boolean; // sin la migración de ventas no vienen
+  brand?: string | null; sold_at?: string | null; sold_price?: number | string | null;
   author: { name: string; handle: string } | null;
   respects: { count: number }[]; comments: { count: number }[];
 };
@@ -217,6 +245,7 @@ export const toPost = (r: PostRow): PostRec => ({
   photo: r.photo ?? undefined, created: t(r.created_at),
   r: r.respects[0]?.count ?? 0, m: r.comments[0]?.count ?? 0,
   sale: !!r.for_sale, price: r.price == null ? undefined : Number(r.price), sold: !!r.sold,
+  brand: r.brand ?? undefined, soldAt: r.sold_at ? t(r.sold_at) : undefined, soldPrice: r.sold_price == null ? undefined : Number(r.sold_price),
 });
 
 /* Publicaciones, de la más nueva a la más vieja. limit = solo las primeras (carga rápida inicial). */
@@ -254,6 +283,7 @@ export async function createPost(uid: string, p: NewPost, file?: Blob): Promise<
   const { data, error } = await supabase().from("posts").insert({
     id, user_id: uid, channel: p.c, scale: p.sc, tags: p.tags, title: p.ti, body: p.d, hue: p.h, img: p.img, photo,
     ...(p.sale ? { for_sale: true, price: p.price ?? null } : {}), // así publicar sigue andando sin la migración de ventas
+    ...(p.brand ? { brand: p.brand } : {}),
   }).select(POST_SEL).single();
   if (error) {
     // Sin post no tiene sentido dejar la foto huérfana
@@ -266,6 +296,7 @@ export async function createPost(uid: string, p: NewPost, file?: Blob): Promise<
 /* Edita una publicación propia. file: foto nueva (reemplaza la anterior en Storage). */
 export async function updatePost(uid: string, id: string, p: PostPatch, file?: Blob): Promise<PostRec | string> {
   const patch: Record<string, unknown> = { title: p.ti, body: p.d, channel: p.c, scale: p.sc, tags: p.tags, for_sale: p.sale, price: p.sale ? p.price : null, sold: p.sale && p.sold };
+  if (p.brand !== undefined) patch.brand = p.brand;
   if (file) {
     const { ext, type } = storedType(file);
     const path = `${uid}/${id}.${ext}`;
@@ -275,8 +306,8 @@ export async function updatePost(uid: string, id: string, p: PostPatch, file?: B
     patch.photo = `${supabase().storage.from(BUCKET).getPublicUrl(path).data.publicUrl}?v=${Date.now()}`;
   }
   const { data, error } = await supabase().from("posts").update(patch).eq("id", id).select(POST_SEL).maybeSingle();
-  if (error) return /for_sale|price|sold/.test(error.message) && /column|schema cache/i.test(error.message)
-    ? "Falta correr la migración de ventas en Supabase." : errMsg(error)!;
+  if (error) return /for_sale|price|sold|brand|posts_category_check/.test(error.message) && /column|schema cache/i.test(error.message)
+    ? "Falta correr la migración de categorías y ventas en Supabase." : errMsg(error)!;
   if (!data) return "No tienes permiso para editarla.";
   return toPost(data as unknown as PostRow);
 }

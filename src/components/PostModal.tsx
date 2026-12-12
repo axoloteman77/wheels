@@ -6,9 +6,8 @@ import { Icon } from "./ui";
 import { Cropper } from "./Cropper";
 import { IMAGE_ACCEPT, isImageFile } from "@/lib/image";
 import type { PostRec } from "@/lib/store";
+import { BRANDS, CATS, cat } from "@/lib/categories";
 
-const CHANNELS = ["r/HotWheels", "r/Customs", "r/LEGO", "r/JDM"];
-const SERIES = ["Diecast / 1:64", "Diecast / 1:43", "LEGO Icons / 1:16", "LEGO Technic", "Otro"];
 const hue = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
 const ASPECTS = [{ label: "4:3", r: 4 / 3 }, { label: "Cuadrada", r: 1 }, { label: "Original", r: 0 }];
 
@@ -42,8 +41,12 @@ function PostForm({ editing }: { editing: PostRec | null }) {
   const { say } = useApp();
   const [ti, setTi] = useState(editing?.ti ?? "");
   const [d, setD] = useState(editing?.d ?? "");
-  const [c, setC] = useState(editing?.c ?? CHANNELS[0]);
-  const [sc, setSc] = useState(editing?.sc ?? SERIES[0]);
+  const [c, setC] = useState(cat(editing?.c ?? "") ? editing!.c : CATS[0].id);
+  const [sc, setSc] = useState(editing?.sc ?? CATS[0].subs[0]);
+  const [brand, setBrand] = useState(editing?.brand ?? "");
+  const subs = cat(c)?.subs ?? [];
+  // Al cambiar de categoría, la subcategoría pasa a la primera de esa categoría
+  const pickCat = (v: string) => { setC(v); setSc(cat(v)?.subs[0] ?? "Otro"); if (v !== "autos") setBrand(""); };
   const [tags, setTags] = useState(editing?.tags.join(", ") ?? "");
   const [sale, setSale] = useState(editing?.sale ?? false);
   const [price, setPrice] = useState(editing?.price != null ? String(editing.price) : "");
@@ -72,11 +75,12 @@ function PostForm({ editing }: { editing: PostRec | null }) {
     const p = price.trim().replace(",", ".");
     const amount = p ? Number(p) : null;
     if (sale && amount !== null && !(amount >= 0 && amount < 1e8)) { setErr("Escribe un precio válido (solo números)."); return; }
-    const tg = tags.split(",").map(t => t.replace(/^#/, "").trim()).filter(Boolean).slice(0, 4);
+    const tg = [...new Set(tags.split(",").map(t => t.replace(/^#/, "").trim()).filter(Boolean))].slice(0, 3);
+    const b = c === "autos" && brand ? brand : null;
     setBusy(true);
     const res = editing
-      ? await editPost(editing.id, { ti: ti.trim(), d: d.trim(), c, sc, tags: tg.length ? tg : ["Hallazgo"], sale, price: sale ? amount : null, sold: sale && sold }, file)
-      : await addPost({ ti: ti.trim(), d: d.trim(), c, sc, tags: tg.length ? tg : ["Hallazgo"], h: hue(ti), img: ti.trim(), sale, price: sale ? amount : null }, file);
+      ? await editPost(editing.id, { ti: ti.trim(), d: d.trim(), c, sc, tags: tg, brand: b, sale, price: sale ? amount : null, sold: sale && sold }, file)
+      : await addPost({ ti: ti.trim(), d: d.trim(), c, sc, tags: tg, brand: b, h: hue(ti), img: ti.trim(), sale, price: sale ? amount : null }, file);
     setBusy(false);
     if (res) { setErr(res); return; }
     say(editing ? "Cambios guardados." : "Publicación subida.");
@@ -108,15 +112,24 @@ function PostForm({ editing }: { editing: PostRec | null }) {
         <textarea value={d} maxLength={280} onChange={e => setD(e.target.value)} placeholder="Opcional" />
       </label>
       <div className="row2">
-        <label className="field">Canal
-          <select value={c} onChange={e => setC(e.target.value)}>{CHANNELS.map(x => <option key={x}>{x}</option>)}</select>
+        <label className="field">Categoría
+          <select value={c} onChange={e => pickCat(e.target.value)}>{CATS.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
         </label>
-        <label className="field">Serie / escala
-          <select value={sc} onChange={e => setSc(e.target.value)}>{SERIES.map(x => <option key={x}>{x}</option>)}</select>
+        <label className="field">{c === "autos" ? "Escala" : "Tipo"}
+          <select value={sc} onChange={e => setSc(e.target.value)}>
+            {(subs.includes(sc) ? subs : [sc, ...subs]).map(x => <option key={x}>{x}</option>)}
+          </select>
         </label>
       </div>
+      {c === "autos" && (
+        <label className="field">Marca
+          <select value={brand} onChange={e => setBrand(e.target.value)}>
+            <option value="">Sin marca</option>{BRANDS.map(x => <option key={x}>{x}</option>)}
+          </select>
+        </label>
+      )}
       <label className="field">Etiquetas
-        <input value={tags} onChange={e => setTags(e.target.value)} placeholder="Custom, JDM (separadas por coma)" />
+        <input value={tags} onChange={e => setTags(e.target.value)} placeholder="Opcional: Custom, JDM (máx. 3)" />
       </label>
       <div className="salebox">
         <label className="switch"><input type="checkbox" checked={sale} onChange={e => setSale(e.target.checked)} /><span>La vendo</span></label>
