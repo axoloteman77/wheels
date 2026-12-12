@@ -1,6 +1,6 @@
 # CollectorHub
 
-Red social para coleccionistas de die-cast (Hot Wheels, Matchbox) y LEGO: un feed de hallazgos ("Collector Vault"), la colección personal ("Mi Garage") y un panel de admin ("Dashboard").
+Red social para coleccionistas de die-cast (Hot Wheels, Matchbox) y LEGO: un feed de hallazgos ("Collector Vault"), el perfil con la colección (Tengo / Busco; el antiguo "Mi Garage" se fusionó con el perfil) y un panel de admin ("Dashboard").
 
 Responde siempre en **español**. La interfaz y los textos del código también van en español.
 
@@ -18,12 +18,12 @@ La ruta del proyecto tiene espacios (`.../js dia antes del examen /proyecto/proy
 ## Estructura
 
 ```
-src/app/            rutas: / (Vault), /garage, /dashboard, /login, /p/[id], /u/[handle]
+src/app/            rutas: / (Vault), /garage (redirige a mi perfil), /dashboard, /login, /p/[id], /u/[handle]
   globals.css       variables (--bg, --s1..s3, --line, --pur, --lav, --grn, --org, --tx, --mu) y base
   animations.css    odómetro, loader, etc.
   pages.css         login, formularios, dashboard
   extras.css        menús/popovers, notificaciones, filtros, detalle, perfil, skeleton
-src/components/     Vault (feed y Post), Garage, Dashboard, Header (+Bell, BottomNav), AppFrame,
+src/components/     Vault (feed y Post), Garage (solo redirección), Dashboard, Header (+Bell, BottomNav), AppFrame,
                     PostModal, ShareModal, Menu (usePopover), PostDetail, Profile, Shell (Loader, Toast, Skeleton),
                     ui (Icon, Wheel, Avatar, Photo), Sprite (íconos SVG), Odometer, SplitText, Magnetic
 src/context/        AuthContext (sesión, perfiles, posts, respects, follows, colección), AppContext (toast, shareOpen)
@@ -55,7 +55,7 @@ tests/              Vitest
 - **`src/proxy.ts`** refresca la sesión y protege en el servidor `/garage` (pide sesión) y `/dashboard` (pide admin).
 - **Tablas con RLS**: `posts`, `respects`, `comments`, `follows` y `collection_items`. Respect, comentarios (en `/p/[id]`), seguir y la colección persisten (con update optimista).
 - Los posts se leen con `author:profiles!posts_user_id_fkey(name, handle)`: la relación tiene que ser explícita.
-- **Tengo / Busco**: en cada post, "¿Lo tienes?" (`owned`) y "¿Lo buscas?" (`wishlist`) guardan en `collection_items`; Garage, perfil y la card de `ShareModal` muestran los contadores "Tengo" y "Busco".
+- **Tengo / Busco**: en cada post, "¿Lo tienes?" (`owned`) y "¿Lo buscas?" (`wishlist`) guardan en `collection_items`; el perfil y la card de `ShareModal` muestran los contadores "Tengo" y "Busco".
 - **Privacidad de la colección**: `profiles.collection_public` (por defecto `true`), se cambia con `setCollectionPublic`. Si es privada, la RLS de `collection_items` solo deja verla al dueño y al admin.
 - **Storage**: bucket público `posts`, rutas `{user_id}/{post_id}.jpg`. `resizeImage` devuelve un Blob JPEG, `createPost` lo sube y guarda la URL pública en `posts.photo`; `removePost` borra también la foto. Las fotos viejas en base64 se siguen mostrando. La lectura de Storage es solo "listar mi carpeta" (la URL pública no pasa por RLS); por eso el admin no puede borrar fotos ajenas y quedan huérfanas al borrar posts de otros.
 - **Métricas del dashboard en SQL**: RPC `admin_metrics(tz)` (solo admin, `security definer`) devuelve un JSON con totales, novedades de la semana, activos en 7 días, actividad de 14 días, top 5 y posts por canal. `adminMetrics()` en `store.ts` le pasa la zona horaria del navegador. `Dashboard.tsx` muestra 5 KPIs (incluido "Activos esta semana"), gráfico, top y canales, con skeleton mientras carga y error con "Reintentar"; se recalcula al borrar posts o usuarios. Las tablas de usuarios y publicaciones siguen saliendo de `AuthContext`.
@@ -76,3 +76,17 @@ tests/              Vitest
 3. **Tests e2e** (Playwright) cuando haya una base de pruebas separada.
 
 La `service_role` key nunca va al cliente ni al repositorio. Mantén la forma de `PostRec` y `UserRec`. Antes de dar algo por terminado, corre `npm run build`.
+
+## Paletas, portada y móvil (dic 2026)
+- `src/lib/theme.ts`: paletas EVA-00/01/02/08 y propia (`"#principal,#acento"`, el resto se calcula con contraste). Se guarda en `profiles.theme`; mi paleta pinta toda la app (`applyTheme` en AuthContext) y cada perfil se ve con la de su dueño. En CSS no usar colores fijos: usar las variables o `color-mix()`.
+- `profiles.banner_url`: portada 3:1 (`cropImage` en `src/lib/image.ts`) en `{uid}/banner.jpg|gif`. Migración `20261212000000_banner_theme.sql`.
+- Toda la tarjeta de un post abre `/p/[id]` (`useOpenPost` en Vault.tsx); los botones/enlaces internos no navegan.
+- Campos con letra de 16px (evita el zoom de iOS). Textos largos usan `overflow-wrap` (no cortar con "…").
+- Compartir enlaces con `shareLink` (`src/lib/share.ts`): menú nativo en el celular, copiar en la compu.
+- Textos cortos: solo lo necesario, sin rótulos decorativos ("Unit 0x", eslóganes).
+
+## Velocidad y SEO (dic 2026)
+- Primera carga: 20 publicaciones (`listPosts(20)`) y el resto en segundo plano; `allPosts` en AuthContext dice si ya están todas. El Loader dura lo que tarda esa primera tanda (mínimo 0,4 s la primera vez en la pestaña).
+- `/`, `/p/[id]` y `/u/[handle]` son públicas y llegan armadas del servidor (`src/lib/ssr.ts`, prop `initial`) con JSON-LD y canonical. `/` se regenera cada 60 s.
+- `sitemap.ts` y `robots.ts` en `src/app`. URL del sitio: `src/lib/site.ts`.
+- Fuentes con `next/font/google` (necesita internet al hacer build; Vercel lo tiene).

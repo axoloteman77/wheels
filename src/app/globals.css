@@ -3,12 +3,12 @@
   --bg:#0b0914; --s1:#141020; --s2:#1b1429; --s3:#2d1f3d; --line:#3a2a52;
   --pur:#6b2d9c; --lav:#cfb0f2; --grn:#39ff14; --org:#ff7a1a;
   --tx:#f1ecf8; --mu:#b9accb; --r:14px;
-  --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
-  --head:"Space Grotesk",system-ui,sans-serif;
+  --mono:var(--f-mono),"JetBrains Mono",ui-monospace,Menlo,monospace;
+  --head:var(--f-head),"Space Grotesk",system-ui,sans-serif;
 }
 *{box-sizing:border-box;margin:0}
 html{scroll-padding-top:88px}
-body{background:var(--bg);color:var(--tx);font:400 15px/1.55 Inter,system-ui,sans-serif;min-height:100vh}
+body{background:var(--bg);color:var(--tx);font:400 15px/1.55 var(--f-body),Inter,system-ui,sans-serif;min-height:100vh}
 a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 ul{list-style:none;padding:0}

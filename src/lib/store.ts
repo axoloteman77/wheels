@@ -1,6 +1,7 @@
 /* ÚNICA capa de datos: Supabase (Auth + Postgres con RLS).
    Los componentes no hablan con Supabase directamente: todo pasa por aquí o por AuthContext. */
 import { supabase } from "@/lib/supabase/client";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { storedType } from "@/lib/image";
 
 export type Role = "admin" | "user";
@@ -22,7 +23,7 @@ export function errMsg(e: { message?: string; code?: string } | null | undefined
   const m = e.message ?? "";
   if (/Invalid login credentials/i.test(m)) return "Correo o contraseña incorrectos.";
   if (/Email not confirmed/i.test(m)) return "Confirma tu correo antes de entrar (revisa tu bandeja).";
-  if (/already registered|already been registered/i.test(m)) return "Ya hay una cuenta con ese correo.";
+  if (/already registered|already been registered|already exists/i.test(m) || e.code === "user_already_exists" || e.code === "email_exists") return "Ya hay una cuenta con ese correo.";
   if (/Password should be/i.test(m)) return "La contraseña debe tener al menos 6 caracteres.";
   if (/should be different from the old/i.test(m) || e.code === "same_password") return "La nueva contraseña tiene que ser distinta de la anterior.";
   if (/Auth session missing|session_not_found/i.test(m)) return "El enlace expiró o ya se usó. Pide uno nuevo desde Iniciar sesión.";
@@ -57,6 +58,9 @@ export async function signUp(name: string, handle: string, email: string, pass: 
     options: { data: { name, handle }, emailRedirectTo: `${location.origin}/auth/confirm?next=/` },
   });
   if (error) return /Database error/i.test(error.message) ? "Ese usuario ya existe." : errMsg(error);
+  // Con "Confirm email" activo, Supabase no da error si el correo ya está registrado: devuelve un usuario
+  // falso sin identidades (y no manda ningún correo). Lo detectamos para avisar en vez de decir "revisa tu correo".
+  if (data.user && !data.session && data.user.identities?.length === 0) return "Ya hay una cuenta con ese correo. Inicia sesión o recupera tu contraseña.";
   return data.session ? null : "confirm";
 }
 
@@ -85,15 +89,15 @@ export async function handleTaken(h: string) {
 
 /* ───────── Perfiles ───────── */
 
-type ProfileRow = { id: string; name: string; handle: string; role: Role; avatar_url: string | null; created_at: string; collection_public?: boolean; banner_url?: string | null; theme?: string | null };
-const toUser = (r: ProfileRow): UserRec => ({
+export type ProfileRow = { id: string; name: string; handle: string; role: Role; avatar_url: string | null; created_at: string; collection_public?: boolean; banner_url?: string | null; theme?: string | null };
+export const toUser = (r: ProfileRow): UserRec => ({
   id: r.id, name: r.name, handle: r.handle, role: r.role, created: t(r.created_at), avatar: r.avatar_url ?? undefined,
   pub: r.collection_public ?? true, // sin la migración de privacidad, todas son públicas
   banner: r.banner_url ?? undefined, theme: r.theme ?? undefined,
 });
 
-export async function listProfiles(): Promise<UserRec[]> {
-  const { data, error } = await supabase().from("profiles").select("*").order("created_at");
+export async function listProfiles(sb: SupabaseClient = supabase()): Promise<UserRec[]> {
+  const { data, error } = await sb.from("profiles").select("*").order("created_at");
   if (error) throw error;
   return (data as ProfileRow[]).map(toUser);
 }
@@ -178,15 +182,15 @@ export async function adminMetrics(): Promise<Metrics> {
 
 /* ───────── Publicaciones ───────── */
 
-const POST_SEL = "*, author:profiles!posts_user_id_fkey(name, handle), respects(count), comments(count)";
-type PostRow = {
+export const POST_SEL = "*, author:profiles!posts_user_id_fkey(name, handle), respects(count), comments(count)";
+export type PostRow = {
   id: string; user_id: string | null; author_name: string | null; author_handle: string | null;
   channel: string; scale: string; tags: string[]; title: string; body: string; hue: number; img: string;
   photo: string | null; created_at: string;
   author: { name: string; handle: string } | null;
   respects: { count: number }[]; comments: { count: number }[];
 };
-const toPost = (r: PostRow): PostRec => ({
+export const toPost = (r: PostRow): PostRec => ({
   id: r.id, uid: r.user_id ?? "seed",
   a: r.author?.name ?? r.author_name ?? "Coleccionista",
   u: `@${r.author?.handle ?? r.author_handle ?? "anon"}`,
@@ -195,8 +199,11 @@ const toPost = (r: PostRow): PostRec => ({
   r: r.respects[0]?.count ?? 0, m: r.comments[0]?.count ?? 0,
 });
 
-export async function listPosts(): Promise<PostRec[]> {
-  const { data, error } = await supabase().from("posts").select(POST_SEL).order("created_at", { ascending: false });
+/* Publicaciones, de la más nueva a la más vieja. limit = solo las primeras (carga rápida inicial). */
+export async function listPosts(limit?: number, sb: SupabaseClient = supabase()): Promise<PostRec[]> {
+  let q = sb.from("posts").select(POST_SEL).order("created_at", { ascending: false });
+  if (limit) q = q.limit(limit);
+  const { data, error } = await q;
   if (error) throw error;
   return (data as unknown as PostRow[]).map(toPost);
 }

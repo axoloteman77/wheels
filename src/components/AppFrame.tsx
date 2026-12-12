@@ -9,7 +9,8 @@ import { safeNext } from "@/lib/validate";
 /* Protege las rutas según la sesión:
    sin sesión -> /login · admin -> /dashboard · usuario normal -> / (y no puede entrar a /dashboard)
    /auth/* (enlaces de los correos) pasa siempre, sin redirecciones ni cabecera.
-   /p/:id y /u/:handle se pueden VER sin sesión (para compartir enlaces); las acciones piden iniciar sesión.
+   /, /p/:id y /u/:handle se pueden VER sin sesión (enlaces compartidos y buscadores); las acciones piden iniciar sesión.
+   Esas páginas llegan ya armadas desde el servidor, así que se muestran aunque la sesión todavía se esté leyendo.
    Tras el login se vuelve a ?next= (solo rutas internas). */
 
 export function AppFrame({ children }: { children: ReactNode }) {
@@ -18,7 +19,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   const router = useRouter();
   const onLogin = path === "/login";
   const onAuthFlow = path.startsWith("/auth/");
-  const isPublic = path.startsWith("/p/") || path.startsWith("/u/");
+  const isPublic = path === "/" || path.startsWith("/p/") || path.startsWith("/u/");
   const admin = user?.role === "admin";
 
   const redirect = (): string | null => {
@@ -33,6 +34,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   useEffect(() => { if (to) router.replace(to); }, [to, router]);
 
   if (onAuthFlow) return <main>{children}</main>;
+  if (!ready && isPublic) return <><Header /><main>{children}</main></>;
   if (!ready || to) return to?.startsWith("/login") || onLogin ? null : <Skeleton />;
   return (
     <>

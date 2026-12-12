@@ -42,3 +42,29 @@ describe("clip (textos de la vista previa)", () => {
     expect(clip("una frase bastante larga", 10)).toBe("una frase…");
   });
 });
+
+describe("registro con un correo que ya existe", () => {
+  afterEach(() => { vi.resetModules(); vi.doUnmock("@/lib/supabase/client"); });
+  const setup = async (signUpResult: unknown) => {
+    vi.resetModules();
+    vi.doMock("@/lib/supabase/client", () => ({
+      supabase: () => ({
+        from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }) }),
+        auth: { signUp: async () => signUpResult },
+      }),
+    }));
+    vi.stubGlobal("location", { origin: "https://x.test" });
+    return (await import("@/lib/store")).signUp;
+  };
+  it("Supabase devuelve un usuario sin identidades: avisa que ya existe", async () => {
+    const signUp = await setup({ data: { user: { id: "u", identities: [] }, session: null }, error: null });
+    expect(await signUp("Ana", "ana", "ana@x.com", "123456")).toMatch(/Ya hay una cuenta/);
+  });
+  it("correo nuevo: pide confirmar", async () => {
+    const signUp = await setup({ data: { user: { id: "u", identities: [{}] }, session: null }, error: null });
+    expect(await signUp("Ana", "ana", "ana@x.com", "123456")).toBe("confirm");
+  });
+  it("error user_already_exists", () => {
+    expect(errMsg({ code: "user_already_exists", message: "User already registered" })).toMatch(/Ya hay una cuenta/);
+  });
+});

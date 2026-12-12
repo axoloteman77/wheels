@@ -11,6 +11,8 @@ import { applyTheme } from "@/lib/theme";
 
 type Ctx = {
   ready: boolean; user: UserRec | null; users: UserRec[]; posts: PostRec[];
+  /* false mientras solo están las primeras publicaciones (el resto se carga en segundo plano) */
+  allPosts: boolean;
   login: (email: string, pass: string) => Promise<Result>;
   /* "confirm" = la cuenta se creó pero hay que confirmar el correo */
   register: (name: string, handle: string, email: string, pass: string) => Promise<Result | "confirm">;
@@ -48,6 +50,8 @@ export function useAuth() {
   return c;
 }
 
+const FIRST = 20; // publicaciones de la primera carga
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { say } = useApp();
   // undefined = todavía no sabemos si hay sesión
@@ -64,22 +68,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => onAuth(setUid), []);
 
-  const fetchAll = useCallback((id: string | null) =>
-    Promise.all([listProfiles(), listPosts(), id ? listMyRespects(id) : Promise.resolve([]), id ? listMyItems(id) : Promise.resolve([]), id ? listMyFollows(id) : Promise.resolve([])] as const), []);
+  const [allFor, setAllFor] = useState<string | null | undefined>(undefined); // sesión para la que ya están todas
+  const allPosts = uid !== undefined && allFor === uid;
+  const fetchAll = useCallback((id: string | null, limit?: number) =>
+    Promise.all([listProfiles(), listPosts(limit), id ? listMyRespects(id) : Promise.resolve([]), id ? listMyItems(id) : Promise.resolve([]), id ? listMyFollows(id) : Promise.resolve([])] as const), []);
 
-  // Cada vez que cambia la sesión se recargan perfiles y publicaciones
+  // Cada vez que cambia la sesión: primero las 20 publicaciones más nuevas (la app se muestra ya)
+  // y después todas en segundo plano. Si en el medio publico o borro algo, se mantiene.
   useEffect(() => {
     if (uid === undefined) return;
     let live = true;
-    fetchAll(uid)
-      .then(([u, p, r, i, f]) => { if (live) { setUsers(u); setPosts(p); setRespected(new Set(r)); setItems(i); setFollowing(new Set(f)); setLoadErr(false); } })
+    fetchAll(uid, FIRST)
+      .then(([u, p, r, i, f]) => {
+        if (!live) return;
+        setUsers(u); setPosts(p); setRespected(new Set(r)); setItems(i); setFollowing(new Set(f)); setLoadErr(false);
+        if (p.length < FIRST) { setAllFor(uid); return; }
+        listPosts().then(all => {
+          if (!live) return;
+          setPosts(cur => {
+            const gone = new Set(p.map(x => x.id).filter(id => !cur.some(c => c.id === id))); // borrados mientras tanto
+            const fresh = cur.filter(c => !p.some(x => x.id === c.id));                         // publicados mientras tanto
+            return [...fresh, ...all.filter(x => !gone.has(x.id) && !fresh.some(c => c.id === x.id))];
+          });
+          setAllFor(uid);
+        }, () => { if (live) setAllFor(uid); });
+      })
       .catch(e => { if (live) { setLoadErr(true); say(`No se pudieron cargar los datos: ${errMsg(e)}`); } })
       .finally(() => { if (live) setLoadedFor(uid); });
     return () => { live = false; };
   }, [uid, fetchAll, say]);
 
   const reload = useCallback(async () => {
-    try { const [u, p, r, i, f] = await fetchAll(uid ?? null); setUsers(u); setPosts(p); setRespected(new Set(r)); setItems(i); setFollowing(new Set(f)); setLoadErr(false); }
+    try { const [u, p, r, i, f] = await fetchAll(uid ?? null); setUsers(u); setPosts(p); setRespected(new Set(r)); setItems(i); setFollowing(new Set(f)); setLoadErr(false); setAllFor(uid); }
     catch (e) { setLoadErr(true); say(`No se pudieron cargar los datos: ${errMsg(e as Error)}`); }
   }, [uid, fetchAll, say]);
 
@@ -219,7 +239,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <C.Provider value={{ ready, user, users, posts, login, register, logout, addPost, deletePost, deleteUser, respected, toggleRespect, items, owned, wish, has, toggleItem, following, toggleFollow, bumpComments, reload, loadErr, setPublic, saveProfile, avatarOf, postOpen, setPostOpen }}>
+    <C.Provider value={{ ready, user, users, posts, allPosts, login, register, logout, addPost, deletePost, deleteUser, respected, toggleRespect, items, owned, wish, has, toggleItem, following, toggleFollow, bumpComments, reload, loadErr, setPublic, saveProfile, avatarOf, postOpen, setPostOpen }}>
       {children}
     </C.Provider>
   );

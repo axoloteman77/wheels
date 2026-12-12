@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Avatar, Icon, Wheel, Logo } from "./ui";
+import { Avatar, Icon, Logo } from "./ui";
 import { useAuth } from "@/context/AuthContext";
 import { useCallback, useEffect, useState } from "react";
 import { ago, listNotifications, loadSeen, saveSeen, type NotifRec } from "@/lib/store";
@@ -85,28 +85,27 @@ function Bell() {
 
 export function Header() {
   const p = usePathname();
-  const { user, logout } = useAuth();
+  const { user, logout, ready } = useAuth();
   const admin = user?.role === "admin";
-  // Sin sesión (viendo un post o perfil compartido): solo logo y "Iniciar sesión"
+  // Sin sesión: logo y "Iniciar sesión" (mientras se lee la sesión, solo el logo para no parpadear)
   if (!user) return (
     <header className="top">
-      <Link className="brand" href="/login"><Logo /></Link>
-      <div className="acct">
+      <Link className="brand" href="/"><Logo /></Link>
+      {ready && <div className="acct">
         <Link className="btn primary sm" href={`/login?next=${encodeURIComponent(p)}`}>Iniciar sesión</Link>
-      </div>
+      </div>}
     </header>
   );
   return (
     <header className="top">
       <Link className="brand" href="/"><Logo /></Link>
       <nav className="mainnav" aria-label="Principal">
-        <Link href="/" className={p === "/" ? "act" : undefined}>Collector Vault</Link>
-        <Link href="/garage" data-fly-target className={p === "/garage" ? "act" : undefined}>Mi Garage</Link>
+        <Link href="/" className={p === "/" ? "act" : undefined}>Inicio</Link>
+        <Link href={`/u/${user.handle}`} data-fly-target className={p === `/u/${user.handle}` ? "act" : undefined}>Perfil</Link>
         {admin && <Link href="/dashboard" className={p === "/dashboard" ? "act" : undefined}>Dashboard</Link>}
       </nav>
       <div className="acct">
         <Bell />
-        {user && <Link className="me" href={`/u/${user.handle}`}><Avatar name={user.name} src={user.avatar} /><span className="uname">{user.name}</span></Link>}
         <button className="btn ghost sm" onClick={logout}>Salir</button>
       </div>
     </header>
@@ -124,14 +123,13 @@ export function BottomNav() {
   };
   const mine = user ? `/u/${user.handle}` : "/";
   return (
-    <nav className="bnav five" aria-label="Navegación móvil">
+    // Usuario: Inicio · + · Perfil (buscar está arriba en Inicio). Admin: suma Buscar y Panel, con el + al centro.
+    <nav className={`bnav${admin ? " five" : " three"}`} aria-label="Navegación móvil">
       <Link href="/" className={p === "/" ? "act" : undefined}><Icon n="home" />Inicio</Link>
-      {admin
-        ? <Link href="/dashboard" className={p === "/dashboard" ? "act" : undefined}><Icon n="spark" />Panel</Link>
-        : <button onClick={search}><Icon n="search" />Buscar</button>}
+      {admin && <button onClick={search}><Icon n="search" />Buscar</button>}
       <button className="addblock" aria-label="Publicar hallazgo" onClick={() => setPostOpen(true)}><Icon n="plus" /></button>
-      <Link href="/garage" data-fly-target className={p === "/garage" ? "act" : undefined}><Wheel c="sm" />Garage</Link>
-      <Link href={mine} className={p === mine ? "act" : undefined}><Avatar name={user?.name ?? ""} src={user?.avatar} />Perfil</Link>
+      {admin && <Link href="/dashboard" className={p === "/dashboard" ? "act" : undefined}><Icon n="spark" />Panel</Link>}
+      <Link href={mine} data-fly-target className={p === mine ? "act" : undefined}><Avatar name={user?.name ?? ""} src={user?.avatar} />Perfil</Link>
     </nav>
   );
 }

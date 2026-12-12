@@ -253,3 +253,5 @@ input,select,textarea{font-size:16px!important}
   .respect{padding:0 8px 0 4px}
   .nudge{font-size:13px}
 }
+.bnav.three{grid-template-columns:repeat(3,1fr)}
+.cols.solo{grid-template-columns:minmax(0,1fr)}
