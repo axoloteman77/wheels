@@ -60,17 +60,16 @@ export function PostModal() {
   return (
     <dialog ref={ref} className="postdlg" aria-labelledby="np-t" onClose={() => setPostOpen(false)}>
       <form method="dialog" className="mrail">
-        <span className="mono grn">Nuevo hallazgo / Unit 01</span>
+        <h2 id="np-t">Nuevo hallazgo</h2>
         <button className="icon-btn" aria-label="Cerrar"><Icon n="x" /></button>
       </form>
-      <h2 id="np-t">Comparte tu hallazgo</h2>
 
       <form className="pform" onSubmit={submit} noValidate>
         <label className="field">Título
-          <input value={ti} maxLength={60} onChange={e => setTi(e.target.value)} placeholder="Midnight Purple. Ahora en 1:64." />
+          <input value={ti} maxLength={60} onChange={e => setTi(e.target.value)} placeholder="Nissan Skyline 1:64" />
         </label>
         <label className="field">Descripción
-          <textarea value={d} maxLength={280} onChange={e => setD(e.target.value)} placeholder="Cuéntanos la historia de la pieza." />
+          <textarea value={d} maxLength={280} onChange={e => setD(e.target.value)} placeholder="Opcional" />
         </label>
         <div className="row2">
           <label className="field">Canal
@@ -80,14 +79,14 @@ export function PostModal() {
             <select value={sc} onChange={e => setSc(e.target.value)}>{SERIES.map(x => <option key={x}>{x}</option>)}</select>
           </label>
         </div>
-        <label className="field">Etiquetas (separadas por coma)
-          <input value={tags} onChange={e => setTags(e.target.value)} placeholder="Custom, JDM, Hot Wheels" />
+        <label className="field">Etiquetas
+          <input value={tags} onChange={e => setTags(e.target.value)} placeholder="Custom, JDM (separadas por coma)" />
         </label>
         <label className="drop">
           {preview
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={preview} alt="Vista previa de tu foto" />
-            : <span>{busy ? "Procesando foto…" : <>Toca para elegir una foto (opcional)<small>JPG, PNG, WebP o GIF animado · máx. 5 MB</small></>}</span>}
+            : <span>{busy ? "Procesando foto…" : <>Agregar foto<small>JPG, PNG, WebP o GIF · máx. 5 MB</small></>}</span>}
           <input type="file" accept={IMAGE_ACCEPT} onChange={pickFile} />
         </label>
         {err && <p className="err" role="alert">{err}</p>}

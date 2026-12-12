@@ -91,7 +91,6 @@ export default function Dashboard() {
     <section className="dash">
       <div className="dhead">
         <div>
-          <p className="eyebrow">Admin / Unit 00</p>
           <SplitText as="h1" text="Dashboard" />
           <p className="mu">Resumen de la comunidad, calculado en la base de datos.</p>
         </div>

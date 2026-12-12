@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./animations.css";
 import "./pages.css";
@@ -24,6 +24,8 @@ export const metadata: Metadata = {
   openGraph: { siteName: "CollectorHub", locale: "es_BO", type: "website" },
   twitter: { card: "summary_large_image" },
 };
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0b0914" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

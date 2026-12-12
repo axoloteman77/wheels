@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Avatar, Icon, Wheel } from "./ui";
+import { Avatar, Icon, Wheel, Logo } from "./ui";
 import { useAuth } from "@/context/AuthContext";
 import { useCallback, useEffect, useState } from "react";
 import { ago, listNotifications, loadSeen, saveSeen, type NotifRec } from "@/lib/store";
@@ -76,7 +76,7 @@ function Bell() {
                 );
               })}
             </ul>
-          ) : <p className="mu nempty">Todo tranquilo por aquí. Cuando alguien te dé Respect, comente tus hallazgos o te siga, lo verás aquí.</p>}
+          ) : <p className="mu nempty">Sin notificaciones.</p>}
         </div>
       )}
     </div>
@@ -90,7 +90,7 @@ export function Header() {
   // Sin sesión (viendo un post o perfil compartido): solo logo y "Iniciar sesión"
   if (!user) return (
     <header className="top">
-      <Link className="brand" href="/login"><span className="brick" aria-hidden="true"><i /><i /></span>CollectorHub</Link>
+      <Link className="brand" href="/login"><Logo /></Link>
       <div className="acct">
         <Link className="btn primary sm" href={`/login?next=${encodeURIComponent(p)}`}>Iniciar sesión</Link>
       </div>
@@ -98,7 +98,7 @@ export function Header() {
   );
   return (
     <header className="top">
-      <Link className="brand" href="/"><span className="brick" aria-hidden="true"><i /><i /></span>CollectorHub</Link>
+      <Link className="brand" href="/"><Logo /></Link>
       <nav className="mainnav" aria-label="Principal">
         <Link href="/" className={p === "/" ? "act" : undefined}>Collector Vault</Link>
         <Link href="/garage" data-fly-target className={p === "/garage" ? "act" : undefined}>Mi Garage</Link>
@@ -122,13 +122,16 @@ export function BottomNav() {
     router.push("/");
     setTimeout(() => document.getElementById("q")?.focus(), 80);
   };
+  const mine = user ? `/u/${user.handle}` : "/";
   return (
-    <nav className={`bnav${admin ? " five" : ""}`} aria-label="Navegación móvil">
+    <nav className="bnav five" aria-label="Navegación móvil">
       <Link href="/" className={p === "/" ? "act" : undefined}><Icon n="home" />Inicio</Link>
-      <button onClick={search}><Icon n="search" />Buscar</button>
+      {admin
+        ? <Link href="/dashboard" className={p === "/dashboard" ? "act" : undefined}><Icon n="spark" />Panel</Link>
+        : <button onClick={search}><Icon n="search" />Buscar</button>}
       <button className="addblock" aria-label="Publicar hallazgo" onClick={() => setPostOpen(true)}><Icon n="plus" /></button>
       <Link href="/garage" data-fly-target className={p === "/garage" ? "act" : undefined}><Wheel c="sm" />Garage</Link>
-      {admin && <Link href="/dashboard" className={p === "/dashboard" ? "act" : undefined}><Icon n="spark" />Panel</Link>}
+      <Link href={mine} className={p === mine ? "act" : undefined}><Avatar name={user?.name ?? ""} src={user?.avatar} />Perfil</Link>
     </nav>
   );
 }

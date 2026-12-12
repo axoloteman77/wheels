@@ -12,8 +12,6 @@ export function Loader() {
   return (
     <div className={`loader${off ? " off" : ""}`} aria-live="polite">
       <svg className="wheel big spin-loop" aria-hidden="true"><use href="#wheel" /></svg>
-      <h2>Abriendo tu vitrina…</h2>
-      <p className="mono">Pieza por pieza. Ya casi estamos.</p>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import { Odometer } from "./Odometer";
 import { Magnetic } from "./Magnetic";
 import { SplitText } from "./SplitText";
+import { shareLink } from "@/lib/share";
 
 export function ShareModal() {
   const { shareOpen, setShareOpen, say } = useApp();
@@ -19,19 +20,16 @@ export function ShareModal() {
   const ref = useRef<HTMLDialogElement>(null);
   const card = useRef<HTMLElement>(null);
   const [busy, setBusy] = useState(false);
+  const [host, setHost] = useState("");
 
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (shareOpen && !d.open) d.showModal();
+    if (shareOpen && !d.open) { setHost(location.host); d.showModal(); }
     if (!shareOpen && d.open) d.close();
   }, [shareOpen]);
 
-  const copy = () => {
-    const url = `${location.origin}/u/${user?.handle ?? ""}`;
-    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject())
-      .then(() => say("Enlace copiado."), () => say("No se pudo copiar. Copia la dirección desde el navegador."));
-  };
+  const share = () => shareLink(`${location.origin}/u/${user?.handle ?? ""}`, `${name} en CollectorHub`, say);
 
   /* Exporta la card a PNG 1080×1350 (4:5). Se captura al tamaño en pantalla y se escala con pixelRatio. */
   const download = async () => {
@@ -66,17 +64,14 @@ export function ShareModal() {
   return (
     <dialog ref={ref} aria-labelledby="sh-t" onClose={() => setShareOpen(false)} onClick={e => { if (e.target === e.currentTarget) setShareOpen(false); }}>
       <form method="dialog" className="mrail">
-        <span className="mono grn">Generador de tarjetas / Unit 02</span>
+        <SplitText key={shareOpen ? "o" : "c"} as="h2" id="sh-t" text="Tu tarjeta de coleccionista" />
         <button className="icon-btn" aria-label="Cerrar"><Icon n="x" /></button>
       </form>
-      <SplitText key={shareOpen ? "o" : "c"} as="h2" id="sh-t" text="Tu colección merece su propia tarjeta." />
-      <p className="mu">Lista para salir del garage. Comparte tus piezas, no una captura de pantalla.</p>
 
       <div className="stage">
-        <p className="stagebar mono"><span>Tu tarjeta de coleccionista</span><span>4:5 / Vista previa</span></p>
         <article className="blister" ref={card}>
           <div className="hang"><i /></div>
-          <div className="mast"><strong>CollectorHub</strong><span className="mono">Serie coleccionista / EVA-01</span></div>
+          <div className="mast"><strong>CollectorHub</strong><span className="mono">Serie coleccionista</span></div>
           <div className="cbody">
             <div className="crow">
               <Avatar name={name} src={user?.avatar} />
@@ -85,20 +80,19 @@ export function ShareModal() {
             </div>
             {hero
               ? <Photo name={hero.name} h={hero.h} src={hero.src} cls="hero"><span className="plate">{[hero.name, hero.state, hero.meta].filter(Boolean).join(" / ")}</span></Photo>
-              : <Photo name="Tu primera pieza" h={270} cls="hero"><span className="plate">Marca «¿Lo tienes?» en un post para llenar tu tarjeta</span></Photo>}
+              : <Photo name="Tu primera pieza" h={270} cls="hero"><span className="plate">Tu primera pieza aparecerá aquí</span></Photo>}
             {pockets.length > 0 && <div className="pockets">{pockets.map(p => <Photo key={p.id} name={p.name} h={p.h} src={p.src} />)}</div>}
             <div className="cstats">
               <dl className="stats"><div><dd><Odometer value={owned} /></dd><dt>Tengo</dt></div><div><dd><Odometer value={wish} /></dd><dt>Busco</dt></div></dl>
               <p className="mono">@{user?.handle}<br />Desde {year} / Vol. 01</p>
             </div>
           </div>
-          <div className="cfoot"><b>{owned} pieza{owned === 1 ? "" : "s"}. Una sola obsesión.</b><span>collectorhub.club</span></div>
+          <div className="cfoot"><b>{owned} pieza{owned === 1 ? "" : "s"}</b><span>{host}</span></div>
         </article>
       </div>
 
-      <div className="cfg mono"><span>PNG / 1080 × 1350</span><span>Alta resolución · Sin marca de agua</span></div>
       <div className="acts">
-        <button className="btn ghost" onClick={copy}><Icon n="link" />Copiar enlace</button>
+        <button className="btn ghost" onClick={share}><Icon n="share" />Compartir enlace</button>
         <Magnetic><button className="btn primary" onClick={download} disabled={busy} aria-busy={busy}><Icon n="down" />{busy ? "Generando…" : "Descargar PNG"}</button></Magnetic>
       </div>
     </dialog>

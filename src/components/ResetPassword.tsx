@@ -1,4 +1,5 @@
 "use client";
+import { Logo } from "./ui";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -27,7 +28,7 @@ export default function ResetPassword() {
   return (
     <section className="authpage">
       <div className="card authcard">
-        <div className="brand"><span className="brick" aria-hidden="true"><i /><i /></span>CollectorHub</div>
+        <div className="brand"><Logo /></div>
         <h1>Nueva contraseña</h1>
         <form onSubmit={submit} noValidate>
           <label className="field">Nueva contraseña

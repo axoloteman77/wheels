@@ -1,7 +1,8 @@
 "use client";
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import type { MouseEvent } from "react";
 import { CHIPS } from "@/data/data";
 import { Avatar, Icon, Photo, Wheel, spin } from "./ui";
 import { useApp } from "@/context/AppContext";
@@ -13,14 +14,28 @@ import { SplitText } from "./SplitText";
 import { flyToGarage } from "@/lib/flyTo";
 import { Menu } from "./Menu";
 
+/* Toque en cualquier parte de la tarjeta = abrir la publicación.
+   Los botones y enlaces de adentro hacen lo suyo; seleccionar texto no navega. */
+function useOpenPost(id: string, off = false) {
+  const router = useRouter();
+  return (e: MouseEvent<HTMLElement>) => {
+    if (off || e.defaultPrevented) return;
+    if ((e.target as HTMLElement).closest("a,button,input,textarea,select,label,[role=menu],dialog")) return;
+    if (window.getSelection()?.toString()) return;
+    if (e.metaKey || e.ctrlKey) { window.open(`/p/${id}`, "_blank"); return; }
+    router.push(`/p/${id}`);
+  };
+}
+
 const flat = (s: string) => s.toLowerCase().replace(/\s+/g, "");
 const pad = (n: number) => String(n).padStart(2, "0");
 
 function Find({ p }: { p: PostRec }) {
   const { respected, toggleRespect } = useAuth();
   const on = respected.has(p.id);
+  const openPost = useOpenPost(p.id);
   return (
-    <article className="find">
+    <article className="find tap" onClick={openPost}>
       <Photo name={p.img} h={p.h} src={p.photo}><span className="tagpill">{p.photo ? "Recién llegado" : `${p.r} Respect`}</span></Photo>
       <footer>
         <div><strong><Link href={`/p/${p.id}`}>{p.ti}</Link></strong><span className="mu">{p.sc}</span></div>
@@ -66,14 +81,14 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
       .then(() => say("Enlace copiado."), () => say("No se pudo copiar el enlace."));
   };
   const own = has(p.id, "owned"), wl = has(p.id, "wishlist");
+  const openPost = useOpenPost(p.id, full);
   return (
-    <article className="card post">
+    <article className={`card post${full ? "" : " tap"}`} onClick={openPost}>
       <header>
         <Avatar name={p.a} src={avatarOf(p.uid)} />
         <div><strong><Link href={`/u/${handle}`}>{p.a}</Link> <span className="mu">{p.u}</span></strong><span className="mu">{p.c} · {ago(p.created)}</span></div>
         {user && <Menu label="Más opciones" trigger={<Icon n="dots" />}>
           {close => <>
-            {!full && <Link role="menuitem" href={`/p/${p.id}`} onClick={close}><Icon n="image" />Ver publicación</Link>}
             <Link role="menuitem" href={`/u/${handle}`} onClick={close}><Icon n="user" />Ver perfil de {p.a.split(" ")[0]}</Link>
             <button role="menuitem" onClick={() => { copy(); close(); }}><Icon n="link" />Copiar enlace</button>
             {mine && (
@@ -90,7 +105,7 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
         {p.tags.map((g, i) => <span key={g} className={`tag${i === 0 && /Custom|MOC/.test(g) ? " org" : ""}`}>{i ? "#" : ""}{g}</span>)}
       </div>
       <h3>{full ? p.ti : <Link href={`/p/${p.id}`}>{p.ti}</Link>}</h3>
-      {p.d && !full && <button className="more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Ver menos" : "Ver más detalles"}</button>}
+      {p.d && !full && <button className="more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Ver menos" : "Ver más"}</button>}
       {p.d && open && <p className="desc">{p.d}</p>}
       {user ? (
         <div className="acts-row">
@@ -162,7 +177,6 @@ export default function Vault() {
     <section className="view vault on">
       <aside className="side">
         <div className="card">
-          <p className="mono">Pilot 001</p>
           <div className="who">
             <Avatar name={user?.name ?? "Coleccionista"} c="lg" src={user?.avatar} />
             <div><strong>{user?.name}</strong><span className="mu">@{user?.handle}</span></div>
@@ -175,15 +189,12 @@ export default function Vault() {
             {channels.map(([c, n]) => <li key={c}><button className={fc === c ? "on" : undefined} aria-pressed={fc === c} onClick={() => setFc(fc === c ? "" : c)}>{c}<span>{n}</span></button></li>)}
           </ul>
         </div>
-        <p className="mono foot">Hecho para coleccionar, no para hacer scroll.<br />CollectorHub / EVA-01 / © 2026</p>
       </aside>
 
       <div className="deck">
         <div className="intro">
           <div>
-            <p className="eyebrow"><i className="dot" />La red de coleccionistas / Unit 01</p>
             <SplitText as="h1" text="Tu obsesión. Tu lugar." />
-            <p className="mu">Hallazgos reales. Colecciones únicas. Una comunidad que entiende.</p>
           </div>
           <Magnetic><button className="btn primary" onClick={() => setPostOpen(true)}><Icon n="plus" />Compartir hallazgo</button></Magnetic>
         </div>
@@ -191,7 +202,7 @@ export default function Vault() {
         <div className="searchwrap">
           <label className="search">
             <Icon n="search" />
-            <input id="q" type="search" aria-label="Buscar piezas" value={q} onChange={e => setQ(e.target.value)} placeholder="Busca un modelo, una serie o tu próxima obsesión…" autoComplete="off" />
+            <input id="q" type="search" aria-label="Buscar piezas" value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar modelo o serie" autoComplete="off" />
             <button className={`icon-btn${fOpen || nf ? " on" : ""}`} type="button" aria-label="Filtros" aria-expanded={fOpen} aria-controls="fpanel" onClick={() => setFOpen(!fOpen)}>
               <Icon n="sliders" />{nf > 0 && <b className="badge">{nf}</b>}
             </button>
@@ -245,19 +256,18 @@ export default function Vault() {
               ))}
             </div>
             {list.length ? list.map(p => <Post key={p.id} p={p} />)
-              : tab === "follow" && !following.size ? <p className="empty">Todavía no sigues a nadie. Encuentra coleccionistas en «Gente de tu escala».</p>
-              : tab === "follow" && !q && !nf ? <p className="empty">La gente que sigues todavía no publicó nada.</p>
-              : !posts.length ? <p className="empty">Todavía no hay hallazgos. ¡Comparte el primero!</p>
-              : <p className="empty">{q ? <>No hay piezas para «{q}».</> : "No hay piezas con estos filtros."} Prueba con otro modelo o serie.</p>}
-            <p className="mono end">Siempre hay una pieza más.</p>
+              : tab === "follow" && !following.size ? <p className="empty">Todavía no sigues a nadie.</p>
+              : tab === "follow" && !q && !nf ? <p className="empty">Nada nuevo de la gente que sigues.</p>
+              : !posts.length ? <p className="empty">Todavía no hay hallazgos.</p>
+              : <p className="empty">{q ? <>No hay piezas para «{q}».</> : "No hay piezas con estos filtros."}</p>}
           </section>
 
           <aside className="cab">
             <section className="card">
-              <h3>Gente de tu escala</h3>
+              <h3>A quién seguir</h3>
               {people.length
                 ? <ul className="sugg">{people.map(({ u, s }) => <Person key={u.id} u={u} s={s} onFollow={() => setTouched(t => t.has(u.id) ? t : new Set(t).add(u.id))} />)}</ul>
-                : <p className="mu">Ya sigues a todos. Cuando llegue gente nueva aparecerá aquí.</p>}
+                : <p className="mu">Ya sigues a todos.</p>}
             </section>
           </aside>
         </div>
