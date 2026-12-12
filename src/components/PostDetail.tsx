@@ -6,6 +6,7 @@ import { useApp } from "@/context/AppContext";
 import { addComment, ago, errMsg, listComments, removeComment, type CommentRec, type PostRec } from "@/lib/store";
 import { Post } from "./Vault";
 import { Offers } from "./Offers";
+import { BackLink } from "./BackLink";
 import { Avatar, Icon, Photo } from "./ui";
 
 /* Comentarios reales (tabla comments). El contador viene de comments(count) del post. */
@@ -117,7 +118,7 @@ export default function PostDetail({ id, initial }: { id: string; initial?: Post
 
   return (
     <section className="detail">
-      <Link className="back link" href="/"><Icon n="left" />Volver</Link>
+      <BackLink />
       <div className="dgrid">
         <Post p={p} full />
         <aside className="dside">
