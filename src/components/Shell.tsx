@@ -1,16 +1,26 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useApp } from "@/context/AppContext";
+import { useAuth } from "@/context/AuthContext";
 
+/* Pantalla de carga: se queda mientras llegan la sesión y las primeras publicaciones (nada de esperas fijas).
+   La primera vez en la pestaña dura al menos 0,4 s para que la animación no parpadee. */
 export function Loader() {
-  const [off, setOff] = useState(false);
+  const { ready } = useAuth();
+  const [min, setMin] = useState(false);
+  const [late, setLate] = useState(false);
   useEffect(() => {
+    const first = !sessionStorage.getItem("ch_seen");
+    sessionStorage.setItem("ch_seen", "1");
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const t = setTimeout(() => { document.documentElement.dataset.ready = "1"; setOff(true); }, reduce ? 0 : 700);
-    return () => clearTimeout(t);
+    const a = setTimeout(() => setMin(true), first && !reduce ? 400 : 0);
+    const b = setTimeout(() => setLate(true), 6000); // si el servidor no responde, no tapar la app para siempre
+    return () => { clearTimeout(a); clearTimeout(b); };
   }, []);
+  const off = (ready && min) || late;
+  useEffect(() => { if (off) document.documentElement.dataset.ready = "1"; }, [off]);
   return (
-    <div className={`loader${off ? " off" : ""}`} aria-live="polite">
+    <div className={`loader${off ? " off" : ""}`} aria-hidden={off}>
       <svg className="wheel big spin-loop" aria-hidden="true"><use href="#wheel" /></svg>
     </div>
   );

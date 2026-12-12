@@ -96,10 +96,12 @@ function Comments({ p }: { p: PostRec }) {
   );
 }
 
-export default function PostDetail({ id }: { id: string }) {
-  const { posts } = useAuth();
-  const p = posts.find(x => x.id === id);
+/* initial: la publicación que manda el servidor (se ve al instante y la lee Google) */
+export default function PostDetail({ id, initial }: { id: string; initial?: PostRec }) {
+  const { posts, ready, allPosts } = useAuth();
+  const p = posts.find(x => x.id === id) ?? (!ready || !allPosts ? initial : undefined);
 
+  if (!p && (!ready || !allPosts)) return <section className="detail"><div className="sk h320 w100p" aria-label="Cargando" /></section>;
   if (!p) return (
     <section className="detail">
       <div className="empty">

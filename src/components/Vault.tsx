@@ -31,7 +31,7 @@ const flat = (s: string) => s.toLowerCase().replace(/\s+/g, "");
 const pad = (n: number) => String(n).padStart(2, "0");
 
 function Find({ p }: { p: PostRec }) {
-  const { respected, toggleRespect } = useAuth();
+  const { user, respected, toggleRespect } = useAuth();
   const on = respected.has(p.id);
   const openPost = useOpenPost(p.id);
   return (
@@ -39,8 +39,8 @@ function Find({ p }: { p: PostRec }) {
       <Photo name={p.img} h={p.h} src={p.photo}><span className="tagpill">{p.photo ? "Recién llegado" : `${p.r} Respect`}</span></Photo>
       <footer>
         <div><strong><Link href={`/p/${p.id}`}>{p.ti}</Link></strong><span className="mu">{p.sc}</span></div>
-        <button className={`icon-btn${on ? " grnw" : ""}`} aria-pressed={on} aria-label={`Dar Respect a ${p.ti}`}
-          onClick={e => { spin(e.currentTarget.querySelector(".wheel")); toggleRespect(p.id); }}><Wheel c="sm" /></button>
+        {user && <button className={`icon-btn${on ? " grnw" : ""}`} aria-pressed={on} aria-label={`Dar Respect a ${p.ti}`}
+          onClick={e => { spin(e.currentTarget.querySelector(".wheel")); toggleRespect(p.id); }}><Wheel c="sm" /></button>}
       </footer>
     </article>
   );
@@ -129,8 +129,11 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
   );
 }
 
-export default function Vault() {
-  const { user, users, posts, respected, setPostOpen, owned, wish, following } = useAuth();
+/* initial: las primeras publicaciones que manda el servidor (se ven antes de que cargue la app y las lee Google) */
+export default function Vault({ initial = [] }: { initial?: PostRec[] }) {
+  const { user, users, posts: live, ready, respected, setPostOpen, owned, wish, following } = useAuth();
+  const posts = ready ? live : initial;
+  const path = usePathname();
   const [now] = useState(() => Date.now());
   const [tab, setTab] = useState<"all" | "follow" | "new">("all");
   const [q, setQ] = useState("");
@@ -176,13 +179,13 @@ export default function Vault() {
   return (
     <section className="view vault on">
       <aside className="side">
-        <div className="card">
+        {user && <div className="card">
           <div className="who">
             <Avatar name={user?.name ?? "Coleccionista"} c="lg" src={user?.avatar} />
             <div><strong>{user?.name}</strong><span className="mu">@{user?.handle}</span></div>
           </div>
           <dl className="stats"><div><dd><Odometer value={owned} /></dd><dt>Tengo</dt></div><div><dd><Odometer value={wish} /></dd><dt>Busco</dt></div></dl>
-        </div>
+        </div>}
         <div className="card">
           <p className="mono">Canales</p>
           <ul className="channels">
@@ -196,7 +199,9 @@ export default function Vault() {
           <div>
             <SplitText as="h1" text="Tu obsesión. Tu lugar." />
           </div>
-          <Magnetic><button className="btn primary" onClick={() => setPostOpen(true)}><Icon n="plus" />Compartir hallazgo</button></Magnetic>
+          {user
+            ? <Magnetic><button className="btn primary" onClick={() => setPostOpen(true)}><Icon n="plus" />Compartir hallazgo</button></Magnetic>
+            : ready && <Link className="btn primary" href={`/login?next=${encodeURIComponent(path)}`}>Únete gratis</Link>}
         </div>
 
         <div className="searchwrap">
@@ -248,10 +253,10 @@ export default function Vault() {
           </div>
         </section>}
 
-        <div className="cols">
+        <div className={`cols${user ? "" : " solo"}`}>
           <section aria-label="Feed">
             <div className="feedtabs" role="tablist">
-              {([["all", "Para ti"], ["follow", "Siguiendo"], ["new", "Recientes"]] as const).map(([k, l]) => (
+              {([["all", "Para ti"], ...(user ? [["follow", "Siguiendo"]] as const : []), ["new", "Recientes"]] as const).map(([k, l]) => (
                 <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>{l}</button>
               ))}
             </div>
@@ -262,14 +267,14 @@ export default function Vault() {
               : <p className="empty">{q ? <>No hay piezas para «{q}».</> : "No hay piezas con estos filtros."}</p>}
           </section>
 
-          <aside className="cab">
+          {user && <aside className="cab">
             <section className="card">
               <h3>A quién seguir</h3>
               {people.length
                 ? <ul className="sugg">{people.map(({ u, s }) => <Person key={u.id} u={u} s={s} onFollow={() => setTouched(t => t.has(u.id) ? t : new Set(t).add(u.id))} />)}</ul>
                 : <p className="mu">Ya sigues a todos.</p>}
             </section>
-          </aside>
+          </aside>}
         </div>
       </div>
     </section>

@@ -1,8 +1,8 @@
 "use client";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { followCounts, listItemsOf, type ItemRec } from "@/lib/store";
+import { followCounts, listItemsOf, type ItemRec, type PostRec, type UserRec } from "@/lib/store";
 import { Avatar, Icon, Photo } from "./ui";
 import { Odometer } from "./Odometer";
 import { SplitText } from "./SplitText";
@@ -11,11 +11,15 @@ import { useApp } from "@/context/AppContext";
 import { themeVars } from "@/lib/theme";
 import { shareLink } from "@/lib/share";
 
-export default function Profile({ handle }: { handle: string }) {
-  const { user, users, posts, following, toggleFollow } = useAuth();
-  const { say } = useApp();
-  const list = posts.filter(p => p.u.replace(/^@/, "").toLowerCase() === handle).sort((a, b) => b.created - a.created);
-  const rec = users.find(u => u.handle === handle);
+const noop = () => () => {};
+
+/* initial: perfil y publicaciones que manda el servidor (se ven al instante y los lee Google) */
+export default function Profile({ handle, initial }: { handle: string; initial?: { user: UserRec; posts: PostRec[] } }) {
+  const { user, users, posts, ready, allPosts, following, toggleFollow, items: myItems, setPublic } = useAuth();
+  const { say, setShareOpen } = useApp();
+  const mineLive = posts.filter(p => p.u.replace(/^@/, "").toLowerCase() === handle);
+  const list = (ready && (allPosts || !initial) ? mineLive : initial?.posts ?? mineLive).slice().sort((a, b) => b.created - a.created);
+  const rec = users.find(u => u.handle === handle) ?? (!ready ? initial?.user : undefined);
   const name = rec?.name ?? list[0]?.a;
   const me = user?.handle === handle;
   const viewer = user?.id ?? null;
@@ -30,17 +34,21 @@ export default function Profile({ handle }: { handle: string }) {
   }, [rid, viewer]);
 
   // Colección pública del perfil (si es privada, la RLS devuelve vacío)
-  const [tab, setTab] = useState<"posts" | "own" | "wish">("posts");
+  // Si viene de /garage (#tengo) arranca en "Tengo"; en el servidor no hay hash
+  const fromGarage = useSyncExternalStore(noop, () => location.hash === "#tengo", () => false);
+  const [picked, setTab] = useState<"posts" | "own" | "wish" | null>(null);
+  const tab = picked ?? (fromGarage ? "own" : "posts");
   const [editOpen, setEditOpen] = useState(false);
   const [col, setCol] = useState<{ id: string; items: ItemRec[] } | null>(null);
   const showCol = !!rec && (rec.pub || rec.id === viewer);
   useEffect(() => {
-    if (!rid || !showCol) return;
+    if (!rid || !showCol || me) return; // la mía ya está en memoria (y se actualiza al instante)
     let live = true;
     listItemsOf(rid).then(items => { if (live) setCol({ id: rid, items }); }, () => { if (live) setCol({ id: rid, items: [] }); });
     return () => { live = false; };
-  }, [rid, showCol]);
+  }, [rid, showCol, me]);
 
+  if (!name && !ready) return <section className="profile"><div className="sk h220 w100p" aria-label="Cargando" /></section>;
   if (!name) return (
     <section className="detail">
       <div className="empty">
@@ -57,6 +65,9 @@ export default function Profile({ handle }: { handle: string }) {
   const followers = c ? c.followers + (isF ? 1 : 0) : null;
   const follows = me ? following.size : c?.following ?? null;
   const share = () => shareLink(`${location.origin}/u/${handle}`, `${name} en CollectorHub`, say);
+  const colItems = me ? myItems : col && col.id === rid ? col.items : null;
+  const nOwn = colItems?.filter(i => i.kind === "owned").length ?? 0;
+  const nWish = colItems?.filter(i => i.kind === "wishlist").length ?? 0;
 
   // El perfil se ve con la paleta de su dueño (también para las visitas)
   return (
@@ -75,7 +86,7 @@ export default function Profile({ handle }: { handle: string }) {
         {me && (
           <div className="pacts">
             <button className="btn ghost" onClick={() => setEditOpen(true)}><Icon n="user" />Editar perfil</button>
-            <button className="btn primary" onClick={share}><Icon n="share" />Compartir perfil</button>
+            <button className="btn primary" onClick={() => setShareOpen(true)}><Icon n="share" />Compartir</button>
           </div>
         )}
         {me && editOpen && <ProfileEdit open={editOpen} onClose={() => setEditOpen(false)} />}
@@ -94,12 +105,22 @@ export default function Profile({ handle }: { handle: string }) {
       <dl className="stats three pstats">
         <div><dd><Odometer value={list.length} /></dd><dt>Publicaciones</dt></div>
         <div><dd className="grn"><Odometer value={respect} /></dd><dt>Respect</dt></div>
-        <div><dd><Odometer value={list.reduce((s, p) => s + p.m, 0)} /></dd><dt>Comentarios</dt></div>
+        {showCol && <div><dd><Odometer value={nOwn} /></dd><dt>Tengo</dt></div>}
+        {showCol && <div><dd><Odometer value={nWish} /></dd><dt>Busco</dt></div>}
       </dl>
+
+      {me && user && (
+        <div className="card privacy">
+          <p>{user.pub ? "Colección pública" : "Colección privada"}<small>{user.pub ? "Todos ven lo que tienes y buscas." : "Solo tú la ves."}</small></p>
+          <button className="btn ghost sm" aria-pressed={!user.pub} onClick={() => setPublic(!user.pub)}>
+            <Icon n={user.pub ? "user" : "users"} />{user.pub ? "Hacer privada" : "Hacer pública"}
+          </button>
+        </div>
+      )}
 
       {showCol && (
         <div className="gtabs" role="tablist">
-          {([["posts", "Publicaciones"], ["own", "Colección"], ["wish", "Busco"]] as const).map(([k, l]) => (
+          {([["posts", "Publicaciones"], ["own", "Tengo"], ["wish", "Busco"]] as const).map(([k, l]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
@@ -108,19 +129,21 @@ export default function Profile({ handle }: { handle: string }) {
 
       {tab !== "posts" && showCol ? (
         <div className="ggrid">
-          {!col || col.id !== rid ? <p className="mu" style={{ gridColumn: "1/-1" }}>Cargando…</p>
+          {!colItems ? <p className="mu" style={{ gridColumn: "1/-1" }}>Cargando…</p>
             : (() => {
-              const its = col.items.filter(i => i.kind === (tab === "own" ? "owned" : "wishlist"));
+              const its = colItems.filter(i => i.kind === (tab === "own" ? "owned" : "wishlist"));
               return its.length ? its.map(i => {
                 const body = <>
                   <Photo name={i.name} h={i.h} src={i.img || posts.find(p => p.id === i.postId)?.photo} />
                   <div><strong>{i.name}</strong><span className="mu">{i.meta}</span></div>
-                  {i.state && <footer><span className="tag">{i.state}</span></footer>}
+                  {i.state && <footer><span className={`tag${/Custom|MOC/.test(i.state) ? " org" : ""}`}>{i.state}</span></footer>}
                 </>;
                 return i.postId
                   ? <Link key={i.id} href={`/p/${i.postId}`} className="card piece">{body}</Link>
                   : <article key={i.id} className="card piece">{body}</article>;
-              }) : <p className="empty" style={{ gridColumn: "1/-1" }}>{tab === "own" ? "Sin piezas todavía." : "No busca ninguna pieza."}</p>;
+              }) : <p className="empty" style={{ gridColumn: "1/-1" }}>
+                {me ? <span className="inl">Toca <Icon n={tab === "own" ? "check" : "bookmark"} /> en una publicación para sumarla aquí.</span>
+                  : tab === "own" ? "Sin piezas todavía." : "No busca ninguna pieza."}</p>;
             })()}
         </div>
       ) : (
