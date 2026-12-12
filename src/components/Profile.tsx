@@ -10,6 +10,7 @@ import { ProfileEdit } from "./ProfileEdit";
 import { useApp } from "@/context/AppContext";
 import { themeVars } from "@/lib/theme";
 import { shareLink } from "@/lib/share";
+import { SalePill } from "./Vault";
 
 const noop = () => () => {};
 
@@ -36,7 +37,7 @@ export default function Profile({ handle, initial }: { handle: string; initial?:
   // Colección pública del perfil (si es privada, la RLS devuelve vacío)
   // Si viene de /garage (#tengo) arranca en "Tengo"; en el servidor no hay hash
   const fromGarage = useSyncExternalStore(noop, () => location.hash === "#tengo", () => false);
-  const [picked, setTab] = useState<"posts" | "own" | "wish" | null>(null);
+  const [picked, setTab] = useState<"posts" | "sale" | "own" | "wish" | null>(null);
   const tab = picked ?? (fromGarage ? "own" : "posts");
   const [editOpen, setEditOpen] = useState(false);
   const [col, setCol] = useState<{ id: string; items: ItemRec[] } | null>(null);
@@ -66,6 +67,7 @@ export default function Profile({ handle, initial }: { handle: string; initial?:
   const follows = me ? following.size : c?.following ?? null;
   const share = () => shareLink(`${location.origin}/u/${handle}`, `${name} en CollectorHub`, say);
   const colItems = me ? myItems : col && col.id === rid ? col.items : null;
+  const selling = list.filter(p => p.sale);
   const nOwn = colItems?.filter(i => i.kind === "owned").length ?? 0;
   const nWish = colItems?.filter(i => i.kind === "wishlist").length ?? 0;
 
@@ -118,16 +120,16 @@ export default function Profile({ handle, initial }: { handle: string; initial?:
         </div>
       )}
 
-      {showCol && (
+      {(showCol || selling.length > 0) && (
         <div className="gtabs" role="tablist">
-          {([["posts", "Publicaciones"], ["own", "Tengo"], ["wish", "Busco"]] as const).map(([k, l]) => (
+          {([["posts", "Publicaciones"], ...(selling.length ? [["sale", "En venta"]] as const : []), ...(showCol ? [["own", "Tengo"], ["wish", "Busco"]] as const : [])] as const).map(([k, l]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
       )}
       {!showCol && rec && <p className="mu ptab-note">Colección privada.</p>}
 
-      {tab !== "posts" && showCol ? (
+      {(tab === "own" || tab === "wish") && showCol ? (
         <div className="ggrid">
           {!colItems ? <p className="mu" style={{ gridColumn: "1/-1" }}>Cargando…</p>
             : (() => {
@@ -148,9 +150,9 @@ export default function Profile({ handle, initial }: { handle: string; initial?:
         </div>
       ) : (
       <div className="ggrid">
-        {list.length ? list.map(p => (
+        {(tab === "sale" ? selling : list).length ? (tab === "sale" ? selling : list).map(p => (
           <Link key={p.id} href={`/p/${p.id}`} className="card piece">
-            <Photo name={p.img} h={p.h} src={p.photo} />
+            <Photo name={p.img} h={p.h} src={p.photo}><SalePill p={p} /></Photo>
             <div><strong>{p.ti}</strong><span className="mu">{p.c} · {p.r} Respect</span></div>
             <footer><span className="tag">{p.sc}</span></footer>
           </Link>

@@ -36,7 +36,7 @@ function Find({ p }: { p: PostRec }) {
   const openPost = useOpenPost(p.id);
   return (
     <article className="find tap" onClick={openPost}>
-      <Photo name={p.img} h={p.h} src={p.photo}><span className="tagpill">{p.photo ? "Recién llegado" : `${p.r} Respect`}</span></Photo>
+      <Photo name={p.img} h={p.h} src={p.photo}><span className="tagpill">{p.photo ? "Recién llegado" : `${p.r} Respect`}</span><SalePill p={p} /></Photo>
       <footer>
         <div><strong><Link href={`/p/${p.id}`}>{p.ti}</Link></strong><span className="mu">{p.sc}</span></div>
         {user && <button className={`icon-btn${on ? " grnw" : ""}`} aria-pressed={on} aria-label={`Dar Respect a ${p.ti}`}
@@ -44,6 +44,13 @@ function Find({ p }: { p: PostRec }) {
       </footer>
     </article>
   );
+}
+
+/* Etiqueta de venta sobre la foto */
+export const price = (n?: number) => (n == null ? "" : `Bs ${n.toLocaleString("es-BO", { maximumFractionDigits: 2 })}`);
+export function SalePill({ p }: { p: PostRec }) {
+  if (!p.sale) return null;
+  return <span className={`salepill${p.sold ? " sold" : ""}`}>{p.sold ? "Vendido" : `En venta${p.price != null ? ` · ${price(p.price)}` : ""}`}</span>;
 }
 
 /* Enlace a /login que vuelve a la página actual después de entrar */
@@ -69,7 +76,7 @@ function Person({ u, s, onFollow }: { u: UserRec; s: string; onFollow: () => voi
 
 export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
   const { say } = useApp();
-  const { user, deletePost, respected, toggleRespect, has, toggleItem, avatarOf } = useAuth();
+  const { user, deletePost, respected, toggleRespect, has, toggleItem, avatarOf, setPostOpen, editPost } = useAuth();
   const [sure, setSure] = useState(false);
   const [open, setOpen] = useState(false);
   const r = respected.has(p.id);
@@ -89,6 +96,12 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
         <div><strong><Link href={`/u/${handle}`}>{p.a}</Link> <span className="mu">{p.u}</span></strong><span className="mu">{p.c} · {ago(p.created)}</span></div>
         {user && <Menu label="Más opciones" trigger={<Icon n="dots" />}>
           {close => <>
+            {user.id === p.uid && <button role="menuitem" onClick={() => { close(); setPostOpen(p); }}><Icon n="edit" />Editar</button>}
+            {user.id === p.uid && p.sale && !p.sold && (
+              <button role="menuitem" onClick={() => { close(); editPost(p.id, { ...p, price: p.price ?? null, sold: true }).then(e => say(e ?? "Marcada como vendida.")); }}>
+                <Icon n="check" />Marcar como vendida
+              </button>
+            )}
             <Link role="menuitem" href={`/u/${handle}`} onClick={close}><Icon n="user" />Ver perfil de {p.a.split(" ")[0]}</Link>
             <button role="menuitem" onClick={() => { copy(); close(); }}><Icon n="link" />Copiar enlace</button>
             {mine && (
@@ -100,7 +113,7 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
           </>}
         </Menu>}
       </header>
-      <Photo name={p.img} h={p.h} src={p.photo}><span className="tagpill">{p.sc}</span></Photo>
+      <Photo name={p.img} h={p.h} src={p.photo}><span className="tagpill">{p.sc}</span><SalePill p={p} /></Photo>
       <div className="ptags">
         {p.tags.map((g, i) => <span key={g} className={`tag${i === 0 && /Custom|MOC/.test(g) ? " org" : ""}`}>{i ? "#" : ""}{g}</span>)}
       </div>
@@ -139,7 +152,7 @@ export default function Vault({ initial = [] }: { initial?: PostRec[] }) {
   const [q, setQ] = useState("");
   const [pg, setPg] = useState(1);
   const [fOpen, setFOpen] = useState(false);
-  const [fc, setFc] = useState(""), [fs, setFs] = useState("");
+  const [fc, setFc] = useState(""), [fs, setFs] = useState(""), [fsale, setFsale] = useState(false);
   const hunt = useRef<HTMLDivElement>(null);
   // Perfiles tocados en esta visita: siguen en la lista aunque ya los sigas, para que no salten al hacer clic
   const [touched, setTouched] = useState<Set<string>>(() => new Set());
@@ -149,7 +162,7 @@ export default function Vault({ initial = [] }: { initial?: PostRec[] }) {
   // Sin contar el Respect propio, para que la tarjeta no salte de lugar al tocar el botón.
   const score = (p: PostRec) => p.r - (respected.has(p.id) ? 1 : 0) + (now - p.created < 3600000 ? 1000 : 0);
   const list = posts
-    .filter(p => (tab !== "follow" || following.has(p.uid)) && (!fc || p.c === fc) && (!fs || p.sc === fs)
+    .filter(p => (tab !== "follow" || following.has(p.uid)) && (!fc || p.c === fc) && (!fs || p.sc === fs) && (!fsale || (p.sale && !p.sold))
       && (!t || flat([p.a, p.ti, p.c, p.sc, ...p.tags].join(" ")).includes(t)))
     .sort(tab === "new" ? (a, b) => b.created - a.created : (a, b) => score(b) - score(a));
 
@@ -157,7 +170,7 @@ export default function Vault({ initial = [] }: { initial?: PostRec[] }) {
   const count = (k: "c" | "sc") => Object.entries(posts.reduce<Record<string, number>>((m, p) => { m[p[k]] = (m[p[k]] || 0) + 1; return m; }, {}))
     .sort((a, b) => b[1] - a[1]);
   const channels = count("c"), scales = count("sc");
-  const nf = (fc ? 1 : 0) + (fs ? 1 : 0);
+  const nf = (fc ? 1 : 0) + (fs ? 1 : 0) + (fsale ? 1 : 0);
   // "Gente de tu escala": perfiles reales (menos yo y los que ya sigo), primero los que más publican
   const byUser = posts.reduce<Record<string, PostRec[]>>((m, p) => { (m[p.uid] ??= []).push(p); return m; }, {});
   const people = users
@@ -214,6 +227,9 @@ export default function Vault({ initial = [] }: { initial?: PostRec[] }) {
           </label>
           {fOpen && (
             <div className="fpanel card" id="fpanel">
+              <div className="chips">
+                <button className={`chip${fsale ? " on" : ""}`} aria-pressed={fsale} onClick={() => setFsale(!fsale)}>En venta · {posts.filter(p => p.sale && !p.sold).length}</button>
+              </div>
               <div>
                 <p className="mono">Canal</p>
                 <div className="chips">
@@ -230,7 +246,7 @@ export default function Vault({ initial = [] }: { initial?: PostRec[] }) {
               </div>
               <div className="frow">
                 <span className="mono">{list.length} resultado{list.length === 1 ? "" : "s"}</span>
-                {nf > 0 && <button className="btn ghost sm" onClick={() => { setFc(""); setFs(""); }}>Limpiar filtros</button>}
+                {nf > 0 && <button className="btn ghost sm" onClick={() => { setFc(""); setFs(""); setFsale(false); }}>Limpiar filtros</button>}
               </div>
             </div>
           )}

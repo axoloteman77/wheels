@@ -3,27 +3,20 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent 
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
 import { Icon } from "./ui";
-import { IMAGE_ACCEPT, imageErrorMsg, isImageFile, resizeImage } from "@/lib/image";
+import { Cropper } from "./Cropper";
+import { IMAGE_ACCEPT, MAX_BYTES, isAnimated, isImageFile } from "@/lib/image";
+import type { PostRec } from "@/lib/store";
 
 const CHANNELS = ["r/HotWheels", "r/Customs", "r/LEGO", "r/JDM"];
 const SERIES = ["Diecast / 1:64", "Diecast / 1:43", "LEGO Icons / 1:16", "LEGO Technic", "Otro"];
 const hue = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+const ASPECTS = [{ label: "4:3", r: 4 / 3 }, { label: "Cuadrada", r: 1 }, { label: "Original", r: 0 }];
 
+/* Publicar o editar un hallazgo (postOpen = true para uno nuevo, o la publicación a editar) */
 export function PostModal() {
-  const { postOpen, setPostOpen, addPost } = useAuth();
-  const { say } = useApp();
+  const { postOpen, setPostOpen } = useAuth();
   const ref = useRef<HTMLDialogElement>(null);
-  const [ti, setTi] = useState("");
-  const [d, setD] = useState("");
-  const [c, setC] = useState(CHANNELS[0]);
-  const [sc, setSc] = useState(SERIES[0]);
-  const [tags, setTags] = useState("");
-  const [file, setFile] = useState<Blob | undefined>();
-  // Vista previa local de la foto ya reducida; la URL se libera al cambiarla o cerrar
-  const preview = useMemo(() => (file ? URL.createObjectURL(file) : undefined), [file]);
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const editing = typeof postOpen === "object" ? postOpen : null;
 
   useEffect(() => {
     const dlg = ref.current;
@@ -32,66 +25,117 @@ export function PostModal() {
     if (!postOpen && dlg.open) dlg.close();
   }, [postOpen]);
 
-  const pickFile = async (e: ChangeEvent<HTMLInputElement>) => {
+  return (
+    <dialog ref={ref} className="postdlg" aria-labelledby="np-t" onClose={() => setPostOpen(false)}>
+      <form method="dialog" className="mrail">
+        <h2 id="np-t">{editing ? "Editar publicación" : "Nuevo hallazgo"}</h2>
+        <button className="icon-btn" aria-label="Cerrar"><Icon n="x" /></button>
+      </form>
+      {/* key: al editar otra publicación el formulario arranca de cero; el borrador de una nueva se conserva */}
+      <PostForm key={editing?.id ?? "new"} editing={editing} />
+    </dialog>
+  );
+}
+
+function PostForm({ editing }: { editing: PostRec | null }) {
+  const { setPostOpen, addPost, editPost } = useAuth();
+  const { say } = useApp();
+  const [ti, setTi] = useState(editing?.ti ?? "");
+  const [d, setD] = useState(editing?.d ?? "");
+  const [c, setC] = useState(editing?.c ?? CHANNELS[0]);
+  const [sc, setSc] = useState(editing?.sc ?? SERIES[0]);
+  const [tags, setTags] = useState(editing?.tags.join(", ") ?? "");
+  const [sale, setSale] = useState(editing?.sale ?? false);
+  const [price, setPrice] = useState(editing?.price != null ? String(editing.price) : "");
+  const [sold, setSold] = useState(editing?.sold ?? false);
+  const [file, setFile] = useState<Blob | undefined>();
+  const [crop, setCrop] = useState<File | null>(null);
+  // Vista previa local de la foto ya recortada; la URL se libera al cambiarla o cerrar
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : undefined), [file]);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const pickFile = (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     e.target.value = ""; // permite volver a elegir el mismo archivo
     if (!f) return;
     if (!isImageFile(f)) { setErr("El archivo debe ser una imagen (JPG, PNG, WebP o GIF)."); return; }
-    setBusy(true);
     setErr(null);
-    try { setFile(await resizeImage(f)); } catch (x) { setErr(imageErrorMsg(x)); }
-    setBusy(false);
+    if (isAnimated(f)) { // los GIF se suben tal cual (recortarlos rompería la animación)
+      if (f.size > MAX_BYTES) setErr("El GIF pesa más de 5 MB. Prueba con uno más chico.");
+      else setFile(f.type ? f : new Blob([f], { type: "image/gif" }));
+    } else setCrop(f);
   };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
     if (ti.trim().length < 3) { setErr("Escribe un título de al menos 3 caracteres."); return; }
+    const p = price.trim().replace(",", ".");
+    const amount = p ? Number(p) : null;
+    if (sale && amount !== null && !(amount >= 0 && amount < 1e8)) { setErr("Escribe un precio válido (solo números)."); return; }
     const tg = tags.split(",").map(t => t.replace(/^#/, "").trim()).filter(Boolean).slice(0, 4);
     setBusy(true);
-    const res = await addPost({ ti: ti.trim(), d: d.trim(), c, sc, tags: tg.length ? tg : ["Hallazgo"], h: hue(ti), img: ti.trim() }, file);
+    const res = editing
+      ? await editPost(editing.id, { ti: ti.trim(), d: d.trim(), c, sc, tags: tg.length ? tg : ["Hallazgo"], sale, price: sale ? amount : null, sold: sale && sold }, file)
+      : await addPost({ ti: ti.trim(), d: d.trim(), c, sc, tags: tg.length ? tg : ["Hallazgo"], h: hue(ti), img: ti.trim(), sale, price: sale ? amount : null }, file);
     setBusy(false);
     if (res) { setErr(res); return; }
-    say("Publicación subida.");
-    setTi(""); setD(""); setTags(""); setFile(undefined); setErr(null);
+    say(editing ? "Cambios guardados." : "Publicación subida.");
+    if (!editing) { setTi(""); setD(""); setTags(""); setSale(false); setPrice(""); }
+    setFile(undefined); setErr(null);
     setPostOpen(false);
   };
 
-  return (
-    <dialog ref={ref} className="postdlg" aria-labelledby="np-t" onClose={() => setPostOpen(false)}>
-      <form method="dialog" className="mrail">
-        <h2 id="np-t">Nuevo hallazgo</h2>
-        <button className="icon-btn" aria-label="Cerrar"><Icon n="x" /></button>
-      </form>
+  const shown = preview ?? editing?.photo;
 
-      <form className="pform" onSubmit={submit} noValidate>
-        <label className="field">Título
-          <input value={ti} maxLength={60} onChange={e => setTi(e.target.value)} placeholder="Nissan Skyline 1:64" />
+  if (crop) return (
+    <Cropper file={crop} aspects={ASPECTS} out={1280} onCancel={() => setCrop(null)}
+      onDone={b => { setFile(b); setCrop(null); }} />
+  );
+
+  return (
+    <form className="pform" onSubmit={submit} noValidate>
+      <label className="drop">
+        {shown
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={shown} alt="Vista previa de tu foto" />
+          : <span>Agregar foto<small>JPG, PNG, WebP o GIF · máx. 5 MB</small></span>}
+        <input type="file" accept={IMAGE_ACCEPT} onChange={pickFile} aria-label={shown ? "Cambiar foto" : "Agregar foto"} />
+      </label>
+      <label className="field">Título
+        <input value={ti} maxLength={60} onChange={e => setTi(e.target.value)} placeholder="Nissan Skyline 1:64" />
+      </label>
+      <label className="field">Descripción
+        <textarea value={d} maxLength={280} onChange={e => setD(e.target.value)} placeholder="Opcional" />
+      </label>
+      <div className="row2">
+        <label className="field">Canal
+          <select value={c} onChange={e => setC(e.target.value)}>{CHANNELS.map(x => <option key={x}>{x}</option>)}</select>
         </label>
-        <label className="field">Descripción
-          <textarea value={d} maxLength={280} onChange={e => setD(e.target.value)} placeholder="Opcional" />
+        <label className="field">Serie / escala
+          <select value={sc} onChange={e => setSc(e.target.value)}>{SERIES.map(x => <option key={x}>{x}</option>)}</select>
         </label>
-        <div className="row2">
-          <label className="field">Canal
-            <select value={c} onChange={e => setC(e.target.value)}>{CHANNELS.map(x => <option key={x}>{x}</option>)}</select>
+      </div>
+      <label className="field">Etiquetas
+        <input value={tags} onChange={e => setTags(e.target.value)} placeholder="Custom, JDM (separadas por coma)" />
+      </label>
+      <div className="salebox">
+        <label className="switch"><input type="checkbox" checked={sale} onChange={e => setSale(e.target.checked)} /><span>La vendo</span></label>
+        {sale && (
+          <label className="field price">Precio (Bs)
+            <input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} placeholder="Opcional" />
           </label>
-          <label className="field">Serie / escala
-            <select value={sc} onChange={e => setSc(e.target.value)}>{SERIES.map(x => <option key={x}>{x}</option>)}</select>
-          </label>
-        </div>
-        <label className="field">Etiquetas
-          <input value={tags} onChange={e => setTags(e.target.value)} placeholder="Custom, JDM (separadas por coma)" />
-        </label>
-        <label className="drop">
-          {preview
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={preview} alt="Vista previa de tu foto" />
-            : <span>{busy ? "Procesando foto…" : <>Agregar foto<small>JPG, PNG, WebP o GIF · máx. 5 MB</small></>}</span>}
-          <input type="file" accept={IMAGE_ACCEPT} onChange={pickFile} />
-        </label>
-        {err && <p className="err" role="alert">{err}</p>}
-        <button className="btn primary" type="submit" disabled={busy} aria-busy={busy}>{busy ? "Publicando…" : "Publicar"}</button>
-      </form>
-    </dialog>
+        )}
+        {sale && editing && (
+          <label className="switch"><input type="checkbox" checked={sold} onChange={e => setSold(e.target.checked)} /><span>Ya se vendió</span></label>
+        )}
+      </div>
+      {err && <p className="err" role="alert">{err}</p>}
+      <button className="btn primary" type="submit" disabled={busy} aria-busy={busy}>
+        {busy ? (editing ? "Guardando…" : "Publicando…") : editing ? "Guardar cambios" : "Publicar"}
+      </button>
+    </form>
   );
 }

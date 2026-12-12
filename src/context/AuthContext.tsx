@@ -5,7 +5,7 @@ import { checkHandle, checkName, checkSignup, normHandle } from "@/lib/validate"
 import {
   addItem, adminDeleteUser, setCollectionPublic, updateProfile, handleTaken, follow, listMyFollows, unfollow, createPost, itemFromPost, listMyItems, removeItem, giveRespect, listMyRespects, listPosts, listProfiles, onAuth, removePost, removeRespect, signIn, signOut, signUp, errMsg,
   type ItemRec, type Kind, type NewPost, type PostRec, type Result, type UserRec,
-  type ProfilePatch,
+  type ProfilePatch, type PostPatch, updatePost,
 } from "@/lib/store";
 import { applyTheme } from "@/lib/theme";
 
@@ -40,7 +40,9 @@ type Ctx = {
   saveProfile: (d: ProfilePatch) => Promise<Result>;
   /* Foto de perfil de un usuario por id (undefined = iniciales) */
   avatarOf: (uid: string) => string | undefined;
-  postOpen: boolean; setPostOpen: (v: boolean) => void;
+  /* Diálogo de publicar: true = nueva, PostRec = editar esa publicación */
+  postOpen: boolean | PostRec; setPostOpen: (v: boolean | PostRec) => void;
+  editPost: (id: string, d: PostPatch, file?: Blob) => Promise<Result>;
 };
 const C = createContext<Ctx | null>(null);
 
@@ -62,7 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [respected, setRespected] = useState<Set<string>>(() => new Set());
   const [items, setItems] = useState<ItemRec[]>([]);
   const [following, setFollowing] = useState<Set<string>>(() => new Set());
-  const [postOpen, setPostOpen] = useState(false);
+  const [postOpen, setPostOpen] = useState<boolean | PostRec>(false);
   const [loadErr, setLoadErr] = useState(false);
   const pending = useRef(new Set<string>());
 
@@ -154,6 +156,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return null;
   };
 
+  const editPost = async (id: string, d: PostPatch, file?: Blob): Promise<Result> => {
+    if (!user) return "Inicia sesión.";
+    const rec = await updatePost(user.id, id, d, file);
+    if (typeof rec === "string") return rec;
+    setPosts(ps => ps.map(p => p.id === id ? rec : p));
+    return null;
+  };
+
   // Optimista: desaparece al instante y vuelve si el servidor dice que no
   const deletePost = async (id: string): Promise<Result> => {
     const prev = posts;
@@ -239,7 +249,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <C.Provider value={{ ready, user, users, posts, allPosts, login, register, logout, addPost, deletePost, deleteUser, respected, toggleRespect, items, owned, wish, has, toggleItem, following, toggleFollow, bumpComments, reload, loadErr, setPublic, saveProfile, avatarOf, postOpen, setPostOpen }}>
+    <C.Provider value={{ ready, user, users, posts, allPosts, login, register, logout, addPost, deletePost, deleteUser, respected, toggleRespect, items, owned, wish, has, toggleItem, following, toggleFollow, bumpComments, reload, loadErr, setPublic, saveProfile, avatarOf, postOpen, setPostOpen, editPost }}>
       {children}
     </C.Provider>
   );

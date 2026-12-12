@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type CSSProperties, type ChangeEvent, type
 import { useRouter } from "next/navigation";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
-import { IMAGE_ACCEPT, cropImage, imageErrorMsg, isImageFile, resizeImage } from "@/lib/image";
+import { IMAGE_ACCEPT, isAnimated, isImageFile } from "@/lib/image";
+import { Cropper } from "./Cropper";
 import { PRESETS, parseTheme, themeVars, type PresetId } from "@/lib/theme";
 import { Avatar, Icon } from "./ui";
 
@@ -27,6 +28,7 @@ export function ProfileEdit({ open, onClose }: { open: boolean; onClose: () => v
   const [accent, setAccent] = useState(start.accent);
   const theme = preset === "custom" ? `${main},${accent}` : preset;
   const [err, setErr] = useState<string | null>(null);
+  const [crop, setCrop] = useState<{ file: File; banner: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -48,11 +50,14 @@ export function ProfileEdit({ open, onClose }: { open: boolean; onClose: () => v
     if (!f) return;
     if (!isImageFile(f)) { setErr("El archivo debe ser una imagen (JPG, PNG, WebP o GIF)."); return; }
     setErr(null);
-    try {
-      const b = banner ? await cropImage(f) : await resizeImage(f, 256, 0.85);
-      if (banner) { setBFile(b); setBPreview(URL.createObjectURL(b)); }
-      else { setFile(b); setPreview(URL.createObjectURL(b)); }
-    } catch (x) { setErr(imageErrorMsg(x)); }
+    if (isAnimated(f)) { // los GIF se suben tal cual (recortarlos rompería la animación)
+      if (f.size > 5 * 1024 * 1024) { setErr("El GIF pesa más de 5 MB. Prueba con uno más chico."); return; }
+      use(banner, f);
+    } else setCrop({ file: f, banner });
+  };
+  const use = (banner: boolean, b: Blob) => {
+    if (banner) { setBFile(b); setBPreview(URL.createObjectURL(b)); }
+    else { setFile(b); setPreview(URL.createObjectURL(b)); }
   };
 
   const submit = async (e: FormEvent) => {
@@ -77,7 +82,12 @@ export function ProfileEdit({ open, onClose }: { open: boolean; onClose: () => v
         <button className="icon-btn" aria-label="Cerrar"><Icon n="x" /></button>
       </form>
 
-      <form className="pform" onSubmit={submit} noValidate>
+      {crop && (
+        <Cropper file={crop.file} round={!crop.banner} out={crop.banner ? 1500 : 320}
+          aspects={crop.banner ? [{ label: "3:1", r: 3 }] : [{ label: "1:1", r: 1 }]}
+          onCancel={() => setCrop(null)} onDone={b => { use(crop.banner, b); setCrop(null); }} />
+      )}
+      <form className="pform" onSubmit={submit} noValidate hidden={!!crop}>
         <div className="bnedit">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <div className="pcover">{bPreview && <img src={bPreview} alt="" />}</div>
