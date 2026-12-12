@@ -5,7 +5,9 @@ import { checkHandle, checkName, checkSignup, normHandle } from "@/lib/validate"
 import {
   addItem, adminDeleteUser, setCollectionPublic, updateProfile, handleTaken, follow, listMyFollows, unfollow, createPost, itemFromPost, listMyItems, removeItem, giveRespect, listMyRespects, listPosts, listProfiles, onAuth, removePost, removeRespect, signIn, signOut, signUp, errMsg,
   type ItemRec, type Kind, type NewPost, type PostRec, type Result, type UserRec,
+  type ProfilePatch,
 } from "@/lib/store";
+import { applyTheme } from "@/lib/theme";
 
 type Ctx = {
   ready: boolean; user: UserRec | null; users: UserRec[]; posts: PostRec[];
@@ -33,7 +35,7 @@ type Ctx = {
   loadErr: boolean;
   setPublic: (pub: boolean) => Promise<Result>;
   /* Edita mi perfil (nombre, usuario, avatar: Blob = nueva, null = quitar, undefined = igual) */
-  saveProfile: (d: { name: string; handle: string; avatar?: Blob | null }) => Promise<Result>;
+  saveProfile: (d: ProfilePatch) => Promise<Result>;
   /* Foto de perfil de un usuario por id (undefined = iniciales) */
   avatarOf: (uid: string) => string | undefined;
   postOpen: boolean; setPostOpen: (v: boolean) => void;
@@ -92,14 +94,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return err;
   };
   const user = uid ? users.find(u => u.id === uid) ?? null : null;
+  // Mi paleta pinta toda la app (sin sesión: la de por defecto)
+  const myTheme = user?.theme;
+  useEffect(() => { applyTheme(myTheme); }, [myTheme]);
 
-  const saveProfile = async (d: { name: string; handle: string; avatar?: Blob | null }): Promise<Result> => {
+  const saveProfile = async (d: ProfilePatch): Promise<Result> => {
     if (!uid || !user) return "Inicia sesión.";
     const bad = checkName(d.name) ?? checkHandle(d.handle);
     if (bad) return bad;
     const name = d.name.trim(), handle = normHandle(d.handle);
     if (handle !== user.handle && await handleTaken(handle)) return "Ese usuario ya existe.";
-    const res = await updateProfile(uid, { name, handle, avatar: d.avatar });
+    const res = await updateProfile(uid, { ...d, name, handle });
     if (typeof res === "string") return res;
     setUsers(us => us.map(u => u.id === uid ? { ...u, ...res } : u));
     // Mis posts muestran mi nombre y @usuario: se actualizan sin recargar

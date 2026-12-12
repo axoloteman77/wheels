@@ -58,7 +58,7 @@ function Comments({ p }: { p: PostRec }) {
       <h3>Comentarios · {p.m}</h3>
       {failed ? <p className="err" role="alert">{failed}</p>
         : list === null ? <div className="minis" aria-label="Cargando comentarios"><span className="sk h40 w100p" /><span className="sk h40 w60p" /></div>
-        : list.length === 0 ? <p className="mu">Nadie ha comentado todavía.{user ? " ¡Sé el primero!" : ""}</p>
+        : list.length === 0 ? <p className="mu">Sin comentarios todavía.</p>
         : (
           <ul className="toplist cmts">
             {list.map(c => (
@@ -104,7 +104,7 @@ export default function PostDetail({ id }: { id: string }) {
     <section className="detail">
       <div className="empty">
         <p>Esta publicación ya no existe o fue eliminada.</p>
-        <Link className="link" href="/">Volver al Vault<Icon n="right" /></Link>
+        <Link className="link" href="/">Volver al inicio<Icon n="right" /></Link>
       </div>
     </section>
   );
@@ -114,13 +114,12 @@ export default function PostDetail({ id }: { id: string }) {
 
   return (
     <section className="detail">
-      <Link className="back link" href="/"><Icon n="left" />Volver al Vault</Link>
+      <Link className="back link" href="/"><Icon n="left" />Volver</Link>
       <div className="dgrid">
         <Post p={p} full />
         <aside className="dside">
           <section className="card">
-            <p className="mono">Sobre la pieza</p>
-            {p.d ? <p className="desc">{p.d}</p> : <p className="mu">El autor no agregó descripción.</p>}
+                        {p.d && <p className="desc">{p.d}</p>}
             <dl className="facts">
               <div><dt>Canal</dt><dd>{p.c}</dd></div>
               <div><dt>Serie / escala</dt><dd>{p.sc}</dd></div>

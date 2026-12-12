@@ -23,11 +23,9 @@ export default function Garage() {
       <div className="gwrap">
         <div className="gtitle">
           <div>
-            <p className="eyebrow">Archivo / Mi Garage</p>
             <SplitText as="h1" text="Mi Garage" />
-            <p className="mu">Tu colección, ordenada pieza por pieza.</p>
           </div>
-          <Magnetic><button className="btn primary" onClick={() => setShareOpen(true)}><Icon n="share" />Compartir mi colección</button></Magnetic>
+          <Magnetic><button className="btn primary" onClick={() => setShareOpen(true)}><Icon n="share" />Mi tarjeta</button></Magnetic>
         </div>
 
         <div className="card plate">
@@ -43,8 +41,8 @@ export default function Garage() {
         </div>
 
         <div className="card privacy">
-          <p>{user?.pub ? "Tu colección es pública" : "Tu colección es privada"}
-            <small>{user?.pub ? "Cualquiera puede verla en tu perfil." : "Solo tú ves lo que tienes y lo que buscas."}</small></p>
+          <p>{user?.pub ? "Colección pública" : "Colección privada"}
+            <small>{user?.pub ? "Se ve en tu perfil." : "Solo tú la ves."}</small></p>
           <button className="btn ghost sm" aria-pressed={!user?.pub} onClick={() => setPublic(!user?.pub)}>
             <Icon n={user?.pub ? "user" : "users"} />{user?.pub ? "Hacer privada" : "Hacer pública"}
           </button>
@@ -65,8 +63,8 @@ export default function Garage() {
             </Link>
           )) : (
             <div className="empty" style={{ gridColumn: "1/-1" }}>
-              <p>Todavía no compartiste ningún hallazgo.</p>
-              <button className="btn primary" onClick={() => setPostOpen(true)}><Icon n="plus" />Compartir el primero</button>
+              <p>Sin publicaciones todavía.</p>
+              <button className="btn primary" onClick={() => setPostOpen(true)}><Icon n="plus" />Publicar</button>
             </div>
           )) : list.length ? list.map(i => {
             const body = <>
@@ -79,7 +77,7 @@ export default function Garage() {
               : <article key={i.id} className="card piece">{body}</article>;
           }) : (
             <p className="empty" style={{ gridColumn: "1/-1" }}>
-              {tab === "own" ? "Todavía no marcaste ninguna pieza. Toca «¿Lo tienes?» en un post del Vault." : "Todavía no buscas ninguna pieza. Toca «¿Lo buscas?» en un post del Vault."}
+              <span className="inl">Toca <Icon n={tab === "own" ? "check" : "bookmark"} /> en una publicación para sumarla aquí.</span>
             </p>
           )}
         </div>

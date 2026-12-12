@@ -11,11 +11,14 @@ export function SplitText({ text, as: Tag, id, delay = 0 }: Props) {
     <Tag id={id} aria-label={text}>
       {words.map((w, wi) => (
         <Fragment key={wi}>
-          <span className="sw" aria-hidden="true">
-            {[...w].map((ch, ci) => (
-              <span key={ci} className="ch" style={{ animationDelay: `${delay + n++ * 28}ms` }}>{ch}</span>
-            ))}
-          </span>
+          {w.length > 12
+            // Palabras muy largas (p. ej. un nombre sin espacios) sin animar, para que puedan partirse en el celular
+            ? <span className="sw long" aria-hidden="true">{w}</span>
+            : <span className="sw" aria-hidden="true">
+              {[...w].map((ch, ci) => (
+                <span key={ci} className="ch" style={{ animationDelay: `${delay + n++ * 28}ms` }}>{ch}</span>
+              ))}
+            </span>}
           {wi < words.length - 1 && " "}
         </Fragment>
       ))}

@@ -4,7 +4,7 @@ import { supabase } from "@/lib/supabase/client";
 import { storedType } from "@/lib/image";
 
 export type Role = "admin" | "user";
-export type UserRec = { id: string; name: string; handle: string; role: Role; created: number; avatar?: string; pub: boolean };
+export type UserRec = { id: string; name: string; handle: string; role: Role; created: number; avatar?: string; pub: boolean; banner?: string; theme?: string };
 export type PostRec = {
   id: string; uid: string; a: string; u: string; c: string; sc: string; tags: string[];
   ti: string; d: string; r: number; m: number; h: number; img: string; created: number; photo?: string;
@@ -26,6 +26,7 @@ export function errMsg(e: { message?: string; code?: string } | null | undefined
   if (/Password should be/i.test(m)) return "La contraseña debe tener al menos 6 caracteres.";
   if (/should be different from the old/i.test(m) || e.code === "same_password") return "La nueva contraseña tiene que ser distinta de la anterior.";
   if (/Auth session missing|session_not_found/i.test(m)) return "El enlace expiró o ya se usó. Pide uno nuevo desde Iniciar sesión.";
+  if (/banner_url|theme/i.test(m) && /column|schema cache/i.test(m)) return "Falta correr la migración de portada y colores en Supabase.";
   if (/Bucket not found/i.test(m)) return "Falta configurar el almacenamiento de fotos en Supabase (migración de Storage).";
   if (/mime type|not supported|invalid_mime/i.test(m)) return "Ese formato de imagen no está permitido. Usa JPG, PNG, WebP o GIF.";
   if (/exceeded|too large|payload/i.test(m)) return "La foto pesa demasiado (máximo 5 MB).";
@@ -84,10 +85,11 @@ export async function handleTaken(h: string) {
 
 /* ───────── Perfiles ───────── */
 
-type ProfileRow = { id: string; name: string; handle: string; role: Role; avatar_url: string | null; created_at: string; collection_public?: boolean };
+type ProfileRow = { id: string; name: string; handle: string; role: Role; avatar_url: string | null; created_at: string; collection_public?: boolean; banner_url?: string | null; theme?: string | null };
 const toUser = (r: ProfileRow): UserRec => ({
   id: r.id, name: r.name, handle: r.handle, role: r.role, created: t(r.created_at), avatar: r.avatar_url ?? undefined,
   pub: r.collection_public ?? true, // sin la migración de privacidad, todas son públicas
+  banner: r.banner_url ?? undefined, theme: r.theme ?? undefined,
 });
 
 export async function listProfiles(): Promise<UserRec[]> {
@@ -96,24 +98,39 @@ export async function listProfiles(): Promise<UserRec[]> {
   return (data as ProfileRow[]).map(toUser);
 }
 
-/* Edita nombre, usuario y (opcional) avatar. El avatar va al bucket "posts" en {uid}/avatar.jpg
-   (mismas políticas: cada uno escribe en su carpeta). ?v= evita que el navegador muestre la foto vieja. */
-export async function updateProfile(uid: string, d: { name: string; handle: string; avatar?: Blob | null }): Promise<Partial<UserRec> | string> {
-  const patch: { name: string; handle: string; avatar_url?: string | null } = { name: d.name, handle: d.handle };
-  if (d.avatar) {
-    const { ext, type } = storedType(d.avatar);
-    const path = `${uid}/avatar.${ext}`;
-    const up = await supabase().storage.from("posts").upload(path, d.avatar, { contentType: type, upsert: true });
-    if (up.error) return errMsg(up.error)!;
-    // Si antes era .jpg y ahora .gif (o al revés), el archivo viejo sobra
-    await supabase().storage.from("posts").remove([`${uid}/avatar.${ext === "gif" ? "jpg" : "gif"}`]).catch(() => null);
-    patch.avatar_url = `${supabase().storage.from("posts").getPublicUrl(path).data.publicUrl}?v=${Date.now()}`;
-  } else if (d.avatar === null) {
-    patch.avatar_url = null; // quitar la foto (el archivo puede quedar; se sobrescribe la próxima vez)
+/* Sube una imagen del perfil a {uid}/{name}.jpg|gif en el bucket "posts" (cada uno escribe en su carpeta).
+   ?v= evita que el navegador muestre la foto vieja. */
+async function uploadProfileImage(uid: string, name: "avatar" | "banner", b: Blob): Promise<string | { err: string }> {
+  const { ext, type } = storedType(b);
+  const path = `${uid}/${name}.${ext}`;
+  const up = await supabase().storage.from("posts").upload(path, b, { contentType: type, upsert: true });
+  if (up.error) return { err: errMsg(up.error)! };
+  // Si antes era .jpg y ahora .gif (o al revés), el archivo viejo sobra
+  await supabase().storage.from("posts").remove([`${uid}/${name}.${ext === "gif" ? "jpg" : "gif"}`]).catch(() => null);
+  return `${supabase().storage.from("posts").getPublicUrl(path).data.publicUrl}?v=${Date.now()}`;
+}
+
+/* Edita nombre, usuario y (opcional) avatar, portada y paleta.
+   Imágenes: Blob = nueva · null = quitar · undefined = sin cambios. theme: undefined = sin cambios. */
+export type ProfilePatch = { name: string; handle: string; avatar?: Blob | null; banner?: Blob | null; theme?: string };
+export async function updateProfile(uid: string, d: ProfilePatch): Promise<Partial<UserRec> | string> {
+  const patch: { name: string; handle: string; avatar_url?: string | null; banner_url?: string | null; theme?: string } = { name: d.name, handle: d.handle };
+  for (const k of ["avatar", "banner"] as const) {
+    const v = d[k];
+    if (v) {
+      const url = await uploadProfileImage(uid, k, v);
+      if (typeof url !== "string") return url.err;
+      patch[`${k}_url`] = url;
+    } else if (v === null) patch[`${k}_url`] = null; // el archivo puede quedar; se sobrescribe la próxima vez
   }
+  if (d.theme !== undefined) patch.theme = d.theme;
   const { error } = await supabase().from("profiles").update(patch).eq("id", uid);
   if (error) return error.code === "23505" ? "Ese usuario ya existe." : errMsg(error)!;
-  return { name: d.name, handle: d.handle, ...(patch.avatar_url !== undefined ? { avatar: patch.avatar_url ?? undefined } : {}) };
+  const out: Partial<UserRec> = { name: d.name, handle: d.handle };
+  if (patch.avatar_url !== undefined) out.avatar = patch.avatar_url ?? undefined;
+  if (patch.banner_url !== undefined) out.banner = patch.banner_url ?? undefined;
+  if (patch.theme !== undefined) out.theme = patch.theme;
+  return out;
 }
 
 /* Colección pública o privada (la RLS de collection_items la respeta) */

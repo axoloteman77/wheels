@@ -29,34 +29,50 @@ function decode(file: File): Promise<HTMLImageElement> {
   });
 }
 
-export async function resizeImage(file: File, max = 960, quality = 0.82): Promise<Blob> {
+async function load(file: File): Promise<HTMLImageElement | Blob> {
   if (isGif(file)) {
     if (file.size > MAX_BYTES) throw new ImageError("El GIF pesa más de 5 MB. Prueba con uno más corto o más chico.");
     return file.type ? file : new Blob([file], { type: "image/gif" });
   }
-
-  let img: HTMLImageElement;
-  try { img = await decode(file); }
+  try { return await decode(file); }
   catch {
     throw new ImageError(isHeic(file)
       ? "Este navegador no puede leer fotos HEIC (iPhone). Súbela desde Safari, o en el iPhone ve a Ajustes → Cámara → Formatos → «Más compatible»."
       : "No se pudo leer la imagen. Usa JPG, PNG, WebP o GIF.");
   }
+}
 
-  const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+/* Dibuja el recorte (sx, sy, sw, sh) de la imagen en un lienzo w×h y lo devuelve como JPEG */
+async function toJpeg(img: HTMLImageElement, src: [number, number, number, number], w: number, h: number, quality: number): Promise<Blob> {
   const c = document.createElement("canvas");
-  c.width = Math.max(1, Math.round(img.naturalWidth * k));
-  c.height = Math.max(1, Math.round(img.naturalHeight * k));
+  c.width = Math.max(1, Math.round(w));
+  c.height = Math.max(1, Math.round(h));
   const g = c.getContext("2d");
   if (!g) throw new ImageError("Tu navegador no pudo procesar la imagen.");
   g.fillStyle = BG;
   g.fillRect(0, 0, c.width, c.height);
-  g.drawImage(img, 0, 0, c.width, c.height);
-
+  g.drawImage(img, ...src, 0, 0, c.width, c.height);
   const blob = await new Promise<Blob | null>(r => c.toBlob(r, "image/jpeg", quality));
   if (!blob) throw new ImageError("Tu navegador no pudo procesar la imagen.");
   if (blob.size > MAX_BYTES) throw new ImageError("La foto pesa demasiado incluso reducida. Prueba con otra.");
   return blob;
+}
+
+export async function resizeImage(file: File, max = 960, quality = 0.82): Promise<Blob> {
+  const img = await load(file);
+  if (img instanceof Blob) return img;
+  const W = img.naturalWidth, H = img.naturalHeight, k = Math.min(1, max / Math.max(W, H));
+  return toJpeg(img, [0, 0, W, H], W * k, H * k, quality);
+}
+
+/* Recorta al centro con la proporción w:h y reduce a w×h como máximo (portada del perfil). Los GIF van tal cual. */
+export async function cropImage(file: File, w = 1500, h = 500, quality = 0.82): Promise<Blob> {
+  const img = await load(file);
+  if (img instanceof Blob) return img;
+  const W = img.naturalWidth, H = img.naturalHeight, ratio = w / h;
+  const sw = Math.min(W, H * ratio), sh = sw / ratio;
+  const k = Math.min(1, w / sw);
+  return toJpeg(img, [(W - sw) / 2, (H - sh) / 2, sw, sh], sw * k, sh * k, quality);
 }
 
 /* Mensaje de error para cualquier fallo de resizeImage */

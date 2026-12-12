@@ -1,4 +1,5 @@
 "use client";
+import { Logo } from "./ui";
 import { useState, type FormEvent } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { requestPasswordReset } from "@/lib/store";
@@ -34,18 +35,18 @@ export default function Login({ error }: { error?: string }) {
     setBusy(true);
     const res = mode === "in" ? await login(email, pass) : await register(name, handle, email, pass);
     setBusy(false);
-    if (res === "confirm") { setInfo("Revisa tu correo para confirmar la cuenta. Después inicia sesión."); setMode("in"); setPass(""); }
+    if (res === "confirm") { setInfo("Te enviamos un correo para confirmar tu cuenta."); setMode("in"); setPass(""); }
     else setErr(res);
   };
   const swap = (m: Mode) => { setMode(m); setErr(null); setInfo(null); };
 
-  const title = mode === "in" ? "Entra a tu vitrina" : mode === "up" ? "Crea tu cuenta" : "Recupera tu contraseña";
+  const title = mode === "in" ? "Bienvenido" : mode === "up" ? "Crea tu cuenta" : "Recupera tu contraseña";
   const cta = mode === "in" ? "Entrar" : mode === "up" ? "Crear cuenta" : "Enviar enlace";
 
   return (
     <section className="authpage">
       <div className="card authcard">
-        <div className="brand"><span className="brick" aria-hidden="true"><i /><i /></span>CollectorHub</div>
+        <div className="brand"><Logo /></div>
         <h1>{title}</h1>
 
         {mode !== "forgot" && (
@@ -54,7 +55,7 @@ export default function Login({ error }: { error?: string }) {
             <button role="tab" aria-selected={mode === "up"} className={mode === "up" ? "on" : undefined} onClick={() => swap("up")}>Crear cuenta</button>
           </div>
         )}
-        {mode === "forgot" && <p className="mu">Escribe tu correo y te mandamos un enlace para elegir una contraseña nueva.</p>}
+        {mode === "forgot" && <p className="mu">Te mandamos un enlace a tu correo.</p>}
 
         <form onSubmit={submit} noValidate>
           {mode === "up" && (
@@ -65,7 +66,7 @@ export default function Login({ error }: { error?: string }) {
           {mode === "up" && (
             <label className="field">Usuario
               <input value={handle} onChange={e => setHandle(e.target.value)} autoComplete="nickname" autoCapitalize="none" spellCheck={false} placeholder="tu.usuario" aria-describedby="h-hint" />
-              <small id="h-hint" className="hint">Letras, números, ñ, punto, guion o guion bajo · 3 a 20</small>
+              <small id="h-hint" className="hint">3 a 20: letras, números, ñ, . - _</small>
             </label>
           )}
           <label className="field">Correo
@@ -85,7 +86,6 @@ export default function Login({ error }: { error?: string }) {
 
         {mode === "in" && <button type="button" className="link forgot" onClick={() => swap("forgot")}>¿Olvidaste tu contraseña?</button>}
         {mode === "forgot" && <button type="button" className="link forgot" onClick={() => swap("in")}>Volver a iniciar sesión</button>}
-        <p className="mono note">Tu cuenta y tu colección se guardan en la nube.</p>
       </div>
     </section>
   );
