@@ -2,7 +2,7 @@
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { followCounts, listItemsOf, type ItemRec, type PostRec, type UserRec } from "@/lib/store";
+import { daysLeft, followCounts, listItemsOf, listMyTrash, restorePost, type ItemRec, type PostRec, type UserRec } from "@/lib/store";
 import { Avatar, Icon, Photo } from "./ui";
 import { Odometer } from "./Odometer";
 import { SplitText } from "./SplitText";
@@ -18,7 +18,7 @@ const noop = () => () => {};
 
 /* initial: perfil y publicaciones que manda el servidor (se ven al instante y los lee Google) */
 export default function Profile({ handle, initial }: { handle: string; initial?: { user: UserRec; posts: PostRec[] } }) {
-  const { user, users, posts, ready, allPosts, following, toggleFollow, items: myItems, setPublic } = useAuth();
+  const { user, users, posts, ready, allPosts, following, toggleFollow, items: myItems, setPublic, reload } = useAuth();
   const { say, setShareOpen } = useApp();
   const mineLive = posts.filter(p => p.u.replace(/^@/, "").toLowerCase() === handle);
   const list = (ready && (allPosts || !initial) ? mineLive : initial?.posts ?? mineLive).slice().sort((a, b) => b.created - a.created);
@@ -39,10 +39,20 @@ export default function Profile({ handle, initial }: { handle: string; initial?:
   // Colección pública del perfil (si es privada, la RLS devuelve vacío)
   // Si viene de /garage (#tengo) arranca en "Tengo"; en el servidor no hay hash
   const fromGarage = useSyncExternalStore(noop, () => location.hash === "#tengo", () => false);
-  const [picked, setTab] = useState<"posts" | "sale" | "own" | "wish" | null>(null);
+  const [picked, setTab] = useState<"posts" | "sale" | "own" | "wish" | "trash" | null>(null);
   const tab = picked ?? (fromGarage ? "own" : "posts");
   const [editOpen, setEditOpen] = useState(false);
   const [report, setReport] = useState(false);
+  // Mi papelera (lo que borré en los últimos 30 días)
+  const [trash, setTrash] = useState<PostRec[]>([]);
+  const [trashN, setTrashN] = useState(0);
+  const uid = user?.id;
+  useEffect(() => {
+    if (!me || !uid) return;
+    let live = true;
+    listMyTrash(uid).then(t => { if (live) setTrash(t); });
+    return () => { live = false; };
+  }, [me, uid, trashN, posts.length]);
   const [col, setCol] = useState<{ id: string; items: ItemRec[] } | null>(null);
   const showCol = !!rec && (rec.pub || rec.id === viewer);
   useEffect(() => {
@@ -127,14 +137,28 @@ export default function Profile({ handle, initial }: { handle: string; initial?:
 
       {(showCol || selling.length > 0) && (
         <div className="gtabs" role="tablist">
-          {([["posts", "Publicaciones"], ...(selling.length ? [["sale", "En venta"]] as const : []), ...(showCol ? [["own", "Tengo"], ["wish", "Busco"]] as const : [])] as const).map(([k, l]) => (
+          {([["posts", "Publicaciones"], ...(selling.length ? [["sale", "En venta"]] as const : []), ...(showCol ? [["own", "Tengo"], ["wish", "Busco"]] as const : []), ...(me && trash.length ? [["trash", "Papelera"]] as const : [])] as const).map(([k, l]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
       )}
       {!showCol && rec && <p className="mu ptab-note">Colección privada.</p>}
 
-      {(tab === "own" || tab === "wish") && showCol ? (
+      {tab === "trash" && me ? (
+        <div className="ggrid">
+          {trash.length ? trash.map(p => (
+            <article key={p.id} className="card piece trashed">
+              <Photo name={p.img} h={p.h} src={p.photo} />
+              <div><strong>{p.ti}</strong><span className="mu">Se borra en {daysLeft(p.deletedAt ?? Date.now())} días</span></div>
+              <footer><button className="btn ghost sm" onClick={async () => {
+                const e = await restorePost(p.id);
+                if (e) { say(e); return; }
+                say("Publicación restaurada."); setTrashN(n => n + 1); reload();
+              }}><Icon n="left" />Restaurar</button></footer>
+            </article>
+          )) : <p className="empty" style={{ gridColumn: "1/-1" }}>La papelera está vacía.</p>}
+        </div>
+      ) : (tab === "own" || tab === "wish") && showCol ? (
         <div className="ggrid">
           {!colItems ? <p className="mu" style={{ gridColumn: "1/-1" }}>Cargando…</p>
             : (() => {

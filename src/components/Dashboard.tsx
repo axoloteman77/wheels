@@ -5,7 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { Odometer } from "./Odometer";
 import { SplitText } from "./SplitText";
 import { Avatar, Icon } from "./ui";
-import { LIMITS, REPORT_REASONS, adminMetrics, adminStats, adminUsage, ago, listReports, setReportsStatus, type Metrics, type ReportRec, type Stats, type Usage } from "@/lib/store";
+import { LIMITS, REPORT_REASONS, adminPurge, adminTrash, daysLeft, restorePost, suspendUser, type TrashRec, adminMetrics, adminStats, adminUsage, ago, listReports, setReportsStatus, type Metrics, type ReportRec, type Stats, type Usage } from "@/lib/store";
 import { catLabel, catShort } from "@/lib/categories";
 
 /* Botón de dos pasos: primero "Eliminar", luego "¿Seguro?" */
@@ -300,8 +300,8 @@ function ReportsTab({ list, reload }: { list: ReportRec[] | null; reload: () => 
               ); })}
             </ul>
             <div className="oacts">
-              {post && <Danger label="Eliminar publicación" onRun={() => act(g, "resolved", () => deletePost(post.id))} />}
-              {target && target.role !== "admin" && <Danger label="Eliminar usuario" onRun={() => act(g, "resolved", () => deleteUser(target.id))} />}
+              {post && <Danger label="Quitar publicación" onRun={() => act(g, "resolved", () => deletePost(post.id))} />}
+              {target && target.role !== "admin" && <Danger label="Suspender usuario" onRun={() => act(g, "resolved", () => deleteUser(target.id))} />}
               <button className="btn ghost sm" disabled={busy} onClick={() => act(g, "resolved")}><Icon n="check" />Resuelta</button>
               <button className="btn ghost sm" disabled={busy} onClick={() => act(g, "dismissed")}><Icon n="x" />Descartar</button>
             </div>
@@ -328,7 +328,73 @@ function ReportsTab({ list, reload }: { list: ReportRec[] | null; reload: () => 
   );
 }
 
-const TABS = [["res", "Resumen"], ["sales", "Ventas"], ["com", "Comunidad"], ["rep", "Denuncias"], ["admin", "Gestión"]] as const;
+/* Pestaña Papelera: lo quitado por el admin y por los usuarios, con días restantes y Restaurar.
+   Al abrirla se borra para siempre lo que pasó los 30 días (y las fotos huérfanas). */
+function TrashTab() {
+  const { reload } = useAuth();
+  const [t, setT] = useState<TrashRec | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        if (n === 0) {
+          const p = await adminPurge();
+          if (alive && (p.posts || p.users || p.files)) setNote(`Limpieza automática: ${p.posts} publicaciones, ${p.users} usuarios y ${p.files} fotos borradas para siempre.`);
+        }
+        const r = await adminTrash();
+        if (alive) setT(r);
+      } catch (e) { if (alive) setErr((e as Error).message); }
+    })();
+    return () => { alive = false; };
+  }, [n]);
+  if (err) return <section className="card dash-err" role="alert"><p className="err">{err}</p></section>;
+  if (!t) return <i className="sk h220 w100p" />;
+  const restore = async (f: () => Promise<string | null>) => { const e = await f(); if (!e) { setN(x => x + 1); reload(); } };
+  const left = (d: string) => `${daysLeft(new Date(d).getTime())} días`;
+  return (
+    <>
+      <div className="trashnote mu">
+        <p>Lo que está aquí se borra para siempre a los 30 días.</p>
+        {note && <p>{note}</p>}
+      </div>
+      <section className="card">
+        <h3>Usuarios suspendidos</h3>
+        {t.users.length ? (
+          <ul className="toplist">
+            {t.users.map(u => (
+              <li key={u.id}>
+                <span className="cell-user"><Avatar name={u.name} src={u.avatar_url ?? undefined} /></span>
+                <div><strong>{u.name}</strong> <span className="mu">@{u.handle} · {u.posts} publ. · quedan {left(u.deleted_at)}</span></div>
+                <button className="btn ghost sm" onClick={() => restore(() => suspendUser(u.id, true))}><Icon n="left" />Restaurar</button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="mu">Ninguno.</p>}
+      </section>
+      <section className="card">
+        <h3>Publicaciones quitadas</h3>
+        {t.posts.length ? (
+          <ul className="toplist">
+            {t.posts.map(p => (
+              <li key={p.id}>
+                <span className="cell-user"><Icon n={p.trashed_by === "owner" ? "user" : "flag"} /></span>
+                <div><strong>{p.title}</strong> <span className="mu">{p.author} @{p.handle} · quitada por {p.trashed_by === "owner" ? "su dueño" : "el admin"} · quedan {left(p.deleted_at)}</span></div>
+                <button className="btn ghost sm" onClick={() => restore(() => restorePost(p.id, true))}><Icon n="left" />Restaurar</button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="mu">Ninguna.</p>}
+      </section>
+    </>
+  );
+}
+
+const flat = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+const TABS = [["res", "Resumen"], ["sales", "Ventas"], ["com", "Comunidad"], ["rep", "Denuncias"], ["admin", "Gestión"], ["trash", "Papelera"]] as const;
 
 export default function Dashboard() {
   const { user, users, posts, deletePost, deleteUser } = useAuth();
@@ -341,6 +407,7 @@ export default function Dashboard() {
   const [reps, setReps] = useState<ReportRec[] | null>(null);
   const [repErr, setRepErr] = useState<string | null>(null);
   const [repN, setRepN] = useState(0);
+  const [qu, setQu] = useState(""), [qp, setQp] = useState("");
   const admin = user?.role === "admin";
 
   // Se recalcula al entrar, al reintentar y cuando el admin borra un post o un usuario
@@ -431,22 +498,26 @@ export default function Dashboard() {
         <section className="card dash-err" role="alert"><p className="err">{stErr}</p><button className="btn ghost sm" onClick={retry}>Reintentar</button></section>
       ) : !st ? <i className="sk h320 w100p" /> : tab === "sales" ? <SalesTab s={st} /> : <CommunityTab s={st} m={m} />)}
 
+      {tab === "trash" && <TrashTab />}
+
       {tab === "admin" && (
         <>
           <section className="card">
-            <h3>Usuarios</h3>
+            <div className="chead"><h3>Usuarios</h3>
+              <label className="search mini"><Icon n="search" /><input type="search" value={qu} onChange={e => setQu(e.target.value)} placeholder="Buscar nombre o @usuario" aria-label="Buscar usuarios" /></label>
+            </div>
             <div className="tblwrap">
               <table>
                 <thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Pubs</th><th>Alta</th><th></th></tr></thead>
                 <tbody>
-                  {users.map(u => (
+                  {users.filter(u => !qu || flat(`${u.name} ${u.handle}`).includes(flat(qu.replace(/^@/, "")))).map(u => (
                     <tr key={u.id}>
                       <td><span className="cell-user"><Avatar name={u.name} src={u.avatar} />{u.name}</span></td>
                       <td><Link className="link" href={`/u/${u.handle}`}>@{u.handle}</Link></td>
                       <td><span className={`tag${u.role === "admin" ? " org" : ""}`}>{u.role === "admin" ? "Admin" : "Usuario"}</span></td>
                       <td>{countBy(u.id)}</td>
                       <td className="mu">{u.created ? ago(u.created) : "—"}</td>
-                      <td>{u.role !== "admin" && <Danger label="Eliminar" onRun={() => deleteUser(u.id)} />}</td>
+                      <td>{u.role !== "admin" && <Danger label="Suspender" onRun={() => deleteUser(u.id)} />}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -455,12 +526,14 @@ export default function Dashboard() {
           </section>
 
           <section className="card">
-            <h3>Publicaciones</h3>
+            <div className="chead"><h3>Publicaciones</h3>
+              <label className="search mini"><Icon n="search" /><input type="search" value={qp} onChange={e => setQp(e.target.value)} placeholder="Buscar título, autor o categoría" aria-label="Buscar publicaciones" /></label>
+            </div>
             <div className="tblwrap">
               <table>
                 <thead><tr><th>Título</th><th>Autor</th><th>Categoría</th><th>Venta</th><th>Respect</th><th>Fecha</th><th></th></tr></thead>
                 <tbody>
-                  {recent.map(p => (
+                  {recent.filter(p => !qp || flat(`${p.ti} ${p.a} ${p.u} ${catLabel(p.c)} ${p.sc} ${p.brand ?? ""}`).includes(flat(qp))).map(p => (
                     <tr key={p.id}>
                       <td><Link className="link" href={`/p/${p.id}`}>{p.ti}</Link></td><td>{p.a}</td><td>{catLabel(p.c)} · {p.sc}</td>
                       <td className="mu">{p.sold ? `Vendida${p.soldPrice != null ? ` · ${bs(p.soldPrice)}` : ""}` : p.sale ? "En venta" : "—"}</td>

@@ -104,3 +104,4 @@ La `service_role` key nunca va al cliente ni al repositorio. Mantén la forma de
 - Vender: el trigger `posts_on_sold` guarda `sold_at` y `sold_price` (oferta aceptada o precio pedido) y rechaza ofertas pendientes.
 - Dashboard en pestañas: Resumen (KPIs, uso del plan, actividad) · Ventas · Comunidad · Gestión (tablas para borrar). Datos: `admin_metrics`, `admin_usage`, `admin_stats` (solo admin).
 - Supabase actual: proyecto `gkfauzvaczswxpsjmofo` en São Paulo (sa-east-1); Vercel en gru1.
+- Papelera (30 días): borrar manda a la papelera (`trash_my_post` para el dueño, `admin_trash_post` para el admin); el admin suspende usuarios con `admin_suspend_user` (políticas restrictivas "activo:" bloquean todo a una cuenta suspendida). `admin_purge` borra lo vencido y las fotos huérfanas (lo llama la pestaña Papelera del dashboard). Nunca cambiar `deleted_at` a mano: un trigger lo impide.

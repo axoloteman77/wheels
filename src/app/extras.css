@@ -329,3 +329,8 @@ input,select,textarea{font-size:16px!important}
 .rlist li>div{min-width:0}
 .rlist p{margin:4px 0 0;font-size:14px;overflow-wrap:anywhere}
 .org{color:var(--org)}
+.search.mini{height:44px;max-width:320px;flex:1;padding:0 6px 0 12px;font-size:14px}
+.dash .chead{flex-wrap:wrap}
+.trashed .photo{opacity:.55;filter:grayscale(.6)}
+.trashnote{display:grid;gap:4px;margin:6px 0 14px;font-size:13px}
+.trashnote p{margin:0}
