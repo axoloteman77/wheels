@@ -6,7 +6,7 @@ import { storedType } from "@/lib/image";
 import { SUPPORT_EMAIL } from "@/lib/site";
 
 export type Role = "admin" | "user";
-export type UserRec = { id: string; name: string; handle: string; role: Role; created: number; avatar?: string; pub: boolean; banner?: string; theme?: string };
+export type UserRec = { id: string; name: string; handle: string; role: Role; created: number; avatar?: string; pub: boolean; banner?: string; theme?: string; suspended?: boolean };
 export type PostRec = {
   id: string; uid: string; a: string; u: string; c: string; sc: string; tags: string[];
   ti: string; d: string; r: number; m: number; h: number; img: string; created: number; photo?: string;
@@ -14,6 +14,7 @@ export type PostRec = {
   sale: boolean; price?: number; sold: boolean;
   /* c = categoría (autos, lego…), sc = subcategoría (1:64, Technic…), brand = marca opcional */
   brand?: string; soldAt?: number; soldPrice?: number;
+  deletedAt?: number; // en la papelera desde (solo lo ve el dueño o el admin)
 };
 export type NewPost = Pick<PostRec, "ti" | "d" | "c" | "sc" | "tags" | "h" | "img" | "photo"> & { sale?: boolean; price?: number | null; brand?: string | null };
 export type PostPatch = Pick<PostRec, "ti" | "d" | "c" | "sc" | "tags"> & { sale: boolean; price: number | null; sold: boolean; brand?: string | null };
@@ -98,11 +99,11 @@ export async function handleTaken(h: string) {
 
 /* ───────── Perfiles ───────── */
 
-export type ProfileRow = { id: string; name: string; handle: string; role: Role; avatar_url: string | null; created_at: string; collection_public?: boolean; banner_url?: string | null; theme?: string | null };
+export type ProfileRow = { id: string; name: string; handle: string; role: Role; avatar_url: string | null; created_at: string; collection_public?: boolean; banner_url?: string | null; theme?: string | null; deleted_at?: string | null };
 export const toUser = (r: ProfileRow): UserRec => ({
   id: r.id, name: r.name, handle: r.handle, role: r.role, created: t(r.created_at), avatar: r.avatar_url ?? undefined,
   pub: r.collection_public ?? true, // sin la migración de privacidad, todas son públicas
-  banner: r.banner_url ?? undefined, theme: r.theme ?? undefined,
+  banner: r.banner_url ?? undefined, theme: r.theme ?? undefined, suspended: !!r.deleted_at,
 });
 
 export async function listProfiles(sb: SupabaseClient = supabase()): Promise<UserRec[]> {
@@ -233,7 +234,7 @@ export type PostRow = {
   channel: string; scale: string; tags: string[]; title: string; body: string; hue: number; img: string;
   photo: string | null; created_at: string;
   for_sale?: boolean; price?: number | string | null; sold?: boolean; // sin la migración de ventas no vienen
-  brand?: string | null; sold_at?: string | null; sold_price?: number | string | null;
+  brand?: string | null; sold_at?: string | null; sold_price?: number | string | null; deleted_at?: string | null;
   author: { name: string; handle: string } | null;
   respects: { count: number }[]; comments: { count: number }[];
 };
@@ -246,11 +247,12 @@ export const toPost = (r: PostRow): PostRec => ({
   r: r.respects[0]?.count ?? 0, m: r.comments[0]?.count ?? 0,
   sale: !!r.for_sale, price: r.price == null ? undefined : Number(r.price), sold: !!r.sold,
   brand: r.brand ?? undefined, soldAt: r.sold_at ? t(r.sold_at) : undefined, soldPrice: r.sold_price == null ? undefined : Number(r.sold_price),
+  deletedAt: r.deleted_at ? t(r.deleted_at) : undefined,
 });
 
 /* Publicaciones, de la más nueva a la más vieja. limit = solo las primeras (carga rápida inicial). */
 export async function listPosts(limit?: number, sb: SupabaseClient = supabase()): Promise<PostRec[]> {
-  let q = sb.from("posts").select(POST_SEL).order("created_at", { ascending: false });
+  let q = sb.from("posts").select(POST_SEL).is("deleted_at", null).order("created_at", { ascending: false });
   if (limit) q = q.limit(limit);
   const { data, error } = await q;
   if (error) throw error;
@@ -349,14 +351,56 @@ export async function offerPhone(id: string): Promise<string | null> {
   return (data as string | null) ?? null;
 }
 
-export async function removePost(id: string): Promise<Result> {
-  const { data, error } = await supabase().from("posts").delete().eq("id", id).select("photo");
-  if (error) return errMsg(error);
-  if (!data.length) return "No tienes permiso para eliminarla.";
-  // El post ya no existe: si su foto estaba en Storage, se borra (si falla queda huérfana, no es un error para el usuario)
-  const path = photoPath((data[0] as { photo: string | null }).photo);
-  if (path) await supabase().storage.from(BUCKET).remove([path]);
-  return null;
+/* ───────── Papelera (30 días) ─────────
+   Borrar una publicación propia la manda a la papelera; el dueño la restaura desde su perfil.
+   El admin manda a la papelera publicaciones ajenas y suspende usuarios; pasados 30 días se borran para siempre. */
+export const TRASH_DAYS = 30;
+export const daysLeft = (deletedAt: number) => Math.max(0, TRASH_DAYS - Math.floor((Date.now() - deletedAt) / 86400000));
+
+const trashErr = (e: { message?: string } | null) =>
+  e && /trash_my_post|admin_trash|admin_suspend|admin_purge|deleted_at/.test(e.message ?? "") && /function|column|schema cache/i.test(e.message ?? "")
+    ? "Falta correr la migración de la papelera en Supabase." : errMsg(e);
+
+export async function removePost(id: string, asAdmin = false): Promise<Result> {
+  const { error } = asAdmin
+    ? await supabase().rpc("admin_trash_post", { target: id })
+    : await supabase().rpc("trash_my_post", { target: id });
+  return trashErr(error);
+}
+export async function restorePost(id: string, asAdmin = false): Promise<Result> {
+  const { error } = asAdmin
+    ? await supabase().rpc("admin_trash_post", { target: id, restore: true })
+    : await supabase().rpc("trash_my_post", { target: id, restore: true });
+  return trashErr(error);
+}
+/* Mi papelera: lo que borré yo (lo que quitó el equipo no se puede restaurar) */
+export async function listMyTrash(uid: string): Promise<PostRec[]> {
+  const { data, error } = await supabase().from("posts").select(POST_SEL)
+    .eq("user_id", uid).eq("trashed_by", "owner").not("deleted_at", "is", null).order("deleted_at", { ascending: false });
+  if (error) return [];
+  return (data as unknown as PostRow[]).map(toPost);
+}
+export async function suspendUser(id: string, restore = false): Promise<Result> {
+  const { error } = await supabase().rpc("admin_suspend_user", { target: id, restore });
+  return trashErr(error);
+}
+export type TrashRec = {
+  posts: { id: string; title: string; photo: string | null; deleted_at: string; trashed_by: string | null; author: string; handle: string }[];
+  users: { id: string; name: string; handle: string; avatar_url: string | null; deleted_at: string; posts: number }[];
+};
+export async function adminTrash(): Promise<TrashRec> {
+  const { data, error } = await supabase().rpc("admin_trash");
+  if (error) throw new Error(trashErr(error)!);
+  return data as TrashRec;
+}
+/* Borra para siempre lo vencido y sus fotos de Storage. Devuelve cuántas cosas borró. */
+export async function adminPurge(): Promise<{ posts: number; users: number; files: number }> {
+  const { data, error } = await supabase().rpc("admin_purge", { days: TRASH_DAYS });
+  if (error) throw new Error(trashErr(error)!);
+  const r = data as { photos: string[]; orphans?: string[]; posts: number; users: number };
+  const paths = [...r.photos.map(photoPath).filter((x): x is string => !!x), ...(r.orphans ?? [])];
+  if (paths.length) await supabase().storage.from(BUCKET).remove(paths);
+  return { posts: r.posts, users: r.users, files: paths.length };
 }
 
 /* ───────── Respect ───────── */

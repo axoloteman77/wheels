@@ -22,7 +22,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const say = useCallback((msg: string) => {
     setToast({ msg, show: true });
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setToast(t => ({ ...t, show: false })), 2400);
+    timer.current = setTimeout(() => setToast(t => ({ ...t, show: false })), Math.max(2400, msg.length * 70));
   }, []);
 
   return (

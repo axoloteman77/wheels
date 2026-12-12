@@ -3,11 +3,12 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useApp } from "@/context/AppContext";
 import { checkHandle, checkName, checkSignup, normHandle } from "@/lib/validate";
 import {
-  addItem, adminDeleteUser, setCollectionPublic, updateProfile, handleTaken, follow, listMyFollows, unfollow, createPost, itemFromPost, listMyItems, removeItem, giveRespect, listMyRespects, listPosts, listProfiles, onAuth, removePost, removeRespect, signIn, signOut, signUp, errMsg,
+  addItem, suspendUser, setCollectionPublic, updateProfile, handleTaken, follow, listMyFollows, unfollow, createPost, itemFromPost, listMyItems, removeItem, giveRespect, listMyRespects, listPosts, listProfiles, onAuth, removePost, removeRespect, signIn, signOut, signUp, errMsg,
   type ItemRec, type Kind, type NewPost, type PostRec, type Result, type UserRec,
   type ProfilePatch, type PostPatch, updatePost,
 } from "@/lib/store";
 import { applyTheme } from "@/lib/theme";
+import { SUPPORT_EMAIL } from "@/lib/site";
 
 type Ctx = {
   ready: boolean; user: UserRec | null; users: UserRec[]; posts: PostRec[];
@@ -116,6 +117,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return err;
   };
   const user = uid ? users.find(u => u.id === uid) ?? null : null;
+  // Cuenta suspendida por el equipo: se cierra la sesión con un aviso
+  const suspended = !!user?.suspended;
+  useEffect(() => {
+    if (!suspended) return;
+    signOut().then(() => say(`Tu cuenta está suspendida. Para recuperarla escríbenos a ${SUPPORT_EMAIL}`));
+  }, [suspended, say]);
   // Mi paleta pinta toda la app (sin sesión: la de por defecto)
   const myTheme = user?.theme;
   useEffect(() => { applyTheme(myTheme); }, [myTheme]);
@@ -168,7 +175,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const deletePost = async (id: string): Promise<Result> => {
     const prev = posts;
     setPosts(ps => ps.filter(p => p.id !== id));
-    const err = await removePost(id);
+    const own = posts.find(p => p.id === id)?.uid === uid;
+    const err = await removePost(id, !own);
     if (err) { setPosts(prev); say(err); }
     return err;
   };
@@ -239,11 +247,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setPosts(ps => ps.map(p => p.id === id ? { ...p, m: Math.max(0, p.m + d) } : p)), []);
 
   const deleteUser = async (id: string): Promise<Result> => {
-    if (users.find(u => u.id === id)?.role === "admin") return "No se puede eliminar a un admin.";
+    if (users.find(u => u.id === id)?.role === "admin") return "No se puede suspender a un admin.";
     const pu = users, pp = posts;
     setUsers(us => us.filter(u => u.id !== id));
     setPosts(ps => ps.filter(p => p.uid !== id));
-    const err = await adminDeleteUser(id);
+    const err = await suspendUser(id);
     if (err) { setUsers(pu); setPosts(pp); say(err); }
     return err;
   };

@@ -109,7 +109,7 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
             <button role="menuitem" onClick={() => { copy(); close(); }}><Icon n="link" />Copiar enlace</button>
             {mine && (
               <button role="menuitem" className="bad" onBlur={() => setSure(false)}
-                onClick={() => { if (sure) { close(); deletePost(p.id).then(err => { if (!err) say("Publicación eliminada."); }); } else setSure(true); }}>
+                onClick={() => { if (sure) { close(); deletePost(p.id).then(err => { if (!err) say(user.id === p.uid ? "Movida a tu papelera. Puedes restaurarla durante 30 días desde tu perfil." : "Movida a la papelera del panel."); }); } else setSure(true); }}>
                 <Icon n="trash" />{sure ? "Toca otra vez para eliminar" : "Eliminar"}
               </button>
             )}
