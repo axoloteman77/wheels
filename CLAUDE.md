@@ -97,4 +97,4 @@ La `service_role` key nunca va al cliente ni al repositorio. Mantén la forma de
 - Venta: `posts.for_sale`, `price` (Bs) y `sold`. Etiqueta `SalePill`, filtro "En venta" en el Vault y pestaña en el perfil.
 - Ofertas (`Offers.tsx`): el comprador oferta y guarda su WhatsApp en `contacts` (privado, solo el dueño lo lee). El vendedor acepta/rechaza y recibe el número con `offer_phone()` solo si aceptó; abre `wa.me`. Reglas en la migración `20261212010000_sale_offers.sql` (probadas con Postgres local).
 - Números: `normPhone` en validate.ts (sin código de país asume +591).
-- Soporte: `SUPPORT_PHONE`/`SUPPORT_WA` en `src/lib/site.ts`. Se muestra si se acaban los correos (errMsg) y en el pie de página (`Footer.tsx`, solo escritorio).
+- Soporte: `SUPPORT_EMAIL` en `src/lib/site.ts`. Se muestra si se acaban los correos (errMsg) y en el pie de página (`Footer.tsx`, solo escritorio).

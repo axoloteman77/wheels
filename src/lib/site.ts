@@ -3,6 +3,5 @@
 export const SITE = (process.env.NEXT_PUBLIC_SITE_URL
   ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000")).replace(/\/$/, "");
 
-/* Soporte (WhatsApp de Mijael): aparece cuando se acaban los correos y en el pie de página */
-export const SUPPORT_PHONE = "+591 64727294";
-export const SUPPORT_WA = "https://wa.me/59164727294";
+/* Soporte: aparece cuando se acaban los correos y en el pie de página */
+export const SUPPORT_EMAIL = "canamanimijael@gmail.com";
