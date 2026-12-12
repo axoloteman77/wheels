@@ -9,8 +9,11 @@ export type UserRec = { id: string; name: string; handle: string; role: Role; cr
 export type PostRec = {
   id: string; uid: string; a: string; u: string; c: string; sc: string; tags: string[];
   ti: string; d: string; r: number; m: number; h: number; img: string; created: number; photo?: string;
+  /* Venta: en venta, precio en Bs (opcional) y vendido */
+  sale: boolean; price?: number; sold: boolean;
 };
-export type NewPost = Pick<PostRec, "ti" | "d" | "c" | "sc" | "tags" | "h" | "img" | "photo">;
+export type NewPost = Pick<PostRec, "ti" | "d" | "c" | "sc" | "tags" | "h" | "img" | "photo"> & { sale?: boolean; price?: number | null };
+export type PostPatch = Pick<PostRec, "ti" | "d" | "c" | "sc" | "tags"> & { sale: boolean; price: number | null; sold: boolean };
 
 /* Resultado de una operación: null = todo bien, texto = mensaje de error para mostrar */
 export type Result = string | null;
@@ -187,6 +190,7 @@ export type PostRow = {
   id: string; user_id: string | null; author_name: string | null; author_handle: string | null;
   channel: string; scale: string; tags: string[]; title: string; body: string; hue: number; img: string;
   photo: string | null; created_at: string;
+  for_sale?: boolean; price?: number | string | null; sold?: boolean; // sin la migración de ventas no vienen
   author: { name: string; handle: string } | null;
   respects: { count: number }[]; comments: { count: number }[];
 };
@@ -197,6 +201,7 @@ export const toPost = (r: PostRow): PostRec => ({
   c: r.channel, sc: r.scale, tags: r.tags, ti: r.title, d: r.body, h: r.hue, img: r.img,
   photo: r.photo ?? undefined, created: t(r.created_at),
   r: r.respects[0]?.count ?? 0, m: r.comments[0]?.count ?? 0,
+  sale: !!r.for_sale, price: r.price == null ? undefined : Number(r.price), sold: !!r.sold,
 });
 
 /* Publicaciones, de la más nueva a la más vieja. limit = solo las primeras (carga rápida inicial). */
@@ -233,6 +238,7 @@ export async function createPost(uid: string, p: NewPost, file?: Blob): Promise<
   }
   const { data, error } = await supabase().from("posts").insert({
     id, user_id: uid, channel: p.c, scale: p.sc, tags: p.tags, title: p.ti, body: p.d, hue: p.h, img: p.img, photo,
+    ...(p.sale ? { for_sale: true, price: p.price ?? null } : {}), // así publicar sigue andando sin la migración de ventas
   }).select(POST_SEL).single();
   if (error) {
     // Sin post no tiene sentido dejar la foto huérfana
@@ -240,6 +246,61 @@ export async function createPost(uid: string, p: NewPost, file?: Blob): Promise<
     return errMsg(error)!;
   }
   return toPost(data as unknown as PostRow);
+}
+
+/* Edita una publicación propia. file: foto nueva (reemplaza la anterior en Storage). */
+export async function updatePost(uid: string, id: string, p: PostPatch, file?: Blob): Promise<PostRec | string> {
+  const patch: Record<string, unknown> = { title: p.ti, body: p.d, channel: p.c, scale: p.sc, tags: p.tags, for_sale: p.sale, price: p.sale ? p.price : null, sold: p.sale && p.sold };
+  if (file) {
+    const { ext, type } = storedType(file);
+    const path = `${uid}/${id}.${ext}`;
+    const up = await supabase().storage.from(BUCKET).upload(path, file, { contentType: type, upsert: true });
+    if (up.error) return errMsg(up.error)!;
+    await supabase().storage.from(BUCKET).remove([`${uid}/${id}.${ext === "gif" ? "jpg" : "gif"}`]).catch(() => null);
+    patch.photo = `${supabase().storage.from(BUCKET).getPublicUrl(path).data.publicUrl}?v=${Date.now()}`;
+  }
+  const { data, error } = await supabase().from("posts").update(patch).eq("id", id).select(POST_SEL).maybeSingle();
+  if (error) return /for_sale|price|sold/.test(error.message) && /column|schema cache/i.test(error.message)
+    ? "Falta correr la migración de ventas en Supabase." : errMsg(error)!;
+  if (!data) return "No tienes permiso para editarla.";
+  return toPost(data as unknown as PostRow);
+}
+
+/* ───────── Contacto (WhatsApp) y ofertas ─────────
+   contacts es privado (solo el dueño). El vendedor recibe el número del comprador con offer_phone() al aceptar. */
+export async function getMyPhone(uid: string): Promise<string | null> {
+  const { data } = await supabase().from("contacts").select("phone").eq("user_id", uid).maybeSingle();
+  return (data as { phone: string } | null)?.phone ?? null;
+}
+export async function saveMyPhone(uid: string, phone: string): Promise<Result> {
+  const { error } = await supabase().from("contacts").upsert({ user_id: uid, phone, updated_at: new Date().toISOString() });
+  return errMsg(error);
+}
+
+export type OfferStatus = "pending" | "accepted" | "rejected" | "withdrawn";
+export type OfferRec = { id: string; postId: string; buyer: string; seller: string; amount: number; message: string; status: OfferStatus; created: number };
+type OfferRow = { id: string; post_id: string; buyer_id: string; seller_id: string; amount: number | string; message: string; status: OfferStatus; created_at: string };
+const toOffer = (r: OfferRow): OfferRec => ({ id: r.id, postId: r.post_id, buyer: r.buyer_id, seller: r.seller_id, amount: Number(r.amount), message: r.message, status: r.status, created: t(r.created_at) });
+
+/* Ofertas de una publicación (la RLS devuelve todas si soy el vendedor, o solo las mías si soy comprador) */
+export async function listOffers(postId: string): Promise<OfferRec[]> {
+  const { data, error } = await supabase().from("offers").select("*").eq("post_id", postId).order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data as OfferRow[]).map(toOffer);
+}
+export async function createOffer(uid: string, p: PostRec, amount: number, message: string): Promise<OfferRec | string> {
+  const { data, error } = await supabase().from("offers")
+    .insert({ post_id: p.id, buyer_id: uid, seller_id: p.uid, amount, message }).select("*").single();
+  if (error) return error.code === "23505" ? "Ya tienes una oferta abierta por esta pieza." : errMsg(error)!;
+  return toOffer(data as OfferRow);
+}
+export async function setOfferStatus(id: string, status: OfferStatus): Promise<Result> {
+  const { error } = await supabase().from("offers").update({ status }).eq("id", id);
+  return errMsg(error);
+}
+export async function offerPhone(id: string): Promise<string | null> {
+  const { data } = await supabase().rpc("offer_phone", { offer: id });
+  return (data as string | null) ?? null;
 }
 
 export async function removePost(id: string): Promise<Result> {
@@ -385,7 +446,7 @@ export async function removeItem(uid: string, postId: string, kind: Kind): Promi
 /* ───────── Notificaciones ─────────
    Se calculan al vuelo (sin tabla propia): Respect y comentarios en mis posts, y gente que me empezó a seguir.
    Los nombres y títulos los pone la interfaz con los perfiles y posts que ya tiene cargados. */
-export type NotifRec = { id: string; kind: "respect" | "comment" | "follow"; who: string; postId?: string; body?: string; created: number };
+export type NotifRec = { id: string; kind: "respect" | "comment" | "follow" | "offer" | "offer_ok" | "offer_no"; who: string; postId?: string; body?: string; created: number };
 
 export async function listNotifications(uid: string, myPostIds: string[]): Promise<NotifRec[]> {
   const db = supabase();
@@ -400,7 +461,16 @@ export async function listNotifications(uid: string, myPostIds: string[]): Promi
   ]);
   const err = r.error ?? c.error ?? f.error;
   if (err) throw err;
+  // Ofertas: nuevas (soy vendedor) y respuestas (soy comprador). Si falta la migración de ventas, se ignoran.
+  const [os, ob] = await Promise.all([
+    db.from("offers").select("id, post_id, buyer_id, amount, created_at").eq("seller_id", uid).eq("status", "pending").order("created_at", { ascending: false }).limit(20),
+    db.from("offers").select("id, post_id, seller_id, amount, status, updated_at").eq("buyer_id", uid).in("status", ["accepted", "rejected"]).order("updated_at", { ascending: false }).limit(20),
+  ]);
   const out: NotifRec[] = [
+    ...((os.error ? [] : os.data) as { id: string; post_id: string; buyer_id: string; amount: number; created_at: string }[]).map(x => ({
+      id: `o-${x.id}`, kind: "offer" as const, who: x.buyer_id, postId: x.post_id, body: `Bs ${Number(x.amount)}`, created: t(x.created_at) })),
+    ...((ob.error ? [] : ob.data) as { id: string; post_id: string; seller_id: string; amount: number; status: string; updated_at: string }[]).map(x => ({
+      id: `a-${x.id}`, kind: (x.status === "accepted" ? "offer_ok" : "offer_no") as NotifRec["kind"], who: x.seller_id, postId: x.post_id, body: `Bs ${Number(x.amount)}`, created: t(x.updated_at) })),
     ...(r.data as { user_id: string; post_id: string; created_at: string }[]).map(x => ({
       id: `r-${x.user_id}-${x.post_id}`, kind: "respect" as const, who: x.user_id, postId: x.post_id, created: t(x.created_at) })),
     ...(c.data as { id: string; user_id: string; post_id: string; body: string; created_at: string }[]).map(x => ({

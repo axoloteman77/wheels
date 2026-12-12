@@ -5,6 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useApp } from "@/context/AppContext";
 import { addComment, ago, errMsg, listComments, removeComment, type CommentRec, type PostRec } from "@/lib/store";
 import { Post } from "./Vault";
+import { Offers } from "./Offers";
 import { Avatar, Icon, Photo } from "./ui";
 
 /* Comentarios reales (tabla comments). El contador viene de comments(count) del post. */
@@ -128,6 +129,7 @@ export default function PostDetail({ id, initial }: { id: string; initial?: Post
               <div><dt>Respect</dt><dd className="grn">{p.r}</dd></div>
             </dl>
           </section>
+          <Offers p={p} />
           <Comments p={p} />
           {more.length > 0 && (
             <section className="card">

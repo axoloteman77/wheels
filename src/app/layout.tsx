@@ -19,6 +19,8 @@ export const metadata: Metadata = {
   title: "CollectorHub",
   description: "La red social para coleccionistas de Hot Wheels, die-cast y LEGO.",
   applicationName: "CollectorHub",
+  // Código de Google Search Console (variable en Vercel); sin variable no se agrega nada
+  ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ? { verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION } } : {}),
   openGraph: { siteName: "CollectorHub", locale: "es_BO", type: "website" },
   twitter: { card: "summary_large_image" },
 };

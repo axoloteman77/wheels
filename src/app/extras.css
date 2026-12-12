@@ -255,3 +255,34 @@ input,select,textarea{font-size:16px!important}
 }
 .bnav.three{grid-template-columns:repeat(3,1fr)}
 .cols.solo{grid-template-columns:minmax(0,1fr)}
+
+/* Recortador de fotos */
+.cropper{display:grid;gap:12px;margin-top:16px}
+.cframe{position:relative;width:100%;overflow:hidden;border-radius:12px;background:var(--bg);touch-action:none;cursor:grab;user-select:none}
+.cframe:active{cursor:grabbing}
+.cframe img{position:absolute;left:50%;top:50%;max-width:none;pointer-events:none}
+.cframe.round{width:min(100%,320px);justify-self:center}
+.cframe.round::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px color-mix(in srgb,var(--bg) 65%,transparent);pointer-events:none}
+.chint{font-size:13px;text-align:center;margin:0}
+.czoom{display:flex;align-items:center;gap:10px;color:var(--mu)}
+.czoom input{flex:1;accent-color:var(--grn);min-height:44px}
+.cropper .chips{justify-content:center;margin:0}
+.cacts{display:flex;gap:10px}
+.cacts .btn{flex:1}
+
+/* Venta y ofertas */
+.salepill{position:absolute;z-index:1;top:10px;right:10px;padding:3px 9px;border-radius:6px;background:var(--grn);color:#0b0914;font:700 11px var(--mono)}
+.salepill.sold{background:var(--s3);color:var(--mu);border:1px solid var(--line)}
+.salebox{display:grid;gap:10px;padding:12px 14px;background:var(--s2);border:1px solid var(--line);border-radius:12px}
+.switch{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;color:var(--tx)}
+.switch input{width:22px;height:22px;accent-color:var(--grn)}
+.field.price input{max-width:200px}
+.offers li{grid-template-columns:28px 1fr;align-items:start;padding:10px 6px}
+.offers li>div{min-width:0}
+.offers p{margin:4px 0 0;font-size:14px;overflow-wrap:anywhere}
+.oacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.myoffer{display:grid;gap:8px;justify-items:start}
+.myoffer p{margin:0}
+#ofertas h3{margin-bottom:10px}
+.gtabs{max-width:100%;overflow-x:auto;scrollbar-width:none}
+.gtabs button{white-space:nowrap}

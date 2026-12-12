@@ -42,3 +42,12 @@ export function checkSignup(name: string, handle: string, email: string, pass: s
 export function safeNext(v: string | null | undefined): string | null {
   return v && v.startsWith("/") && !v.startsWith("//") && !v.startsWith("/\\") ? v : null;
 }
+
+/* Número de WhatsApp: se guarda como +código y dígitos. Sin código de país se asume Bolivia (+591). */
+export function normPhone(v: string): string | null {
+  let d = v.replace(/[\s().-]/g, "");
+  if (/^00\d/.test(d)) d = "+" + d.slice(2);
+  if (/^\d{8}$/.test(d)) d = "+591" + d;
+  if (/^\d{9,15}$/.test(d)) d = "+" + d;
+  return /^\+\d{8,15}$/.test(d) ? d : null;
+}

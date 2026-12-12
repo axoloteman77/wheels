@@ -43,7 +43,7 @@ async function load(file: File): Promise<HTMLImageElement | Blob> {
 }
 
 /* Dibuja el recorte (sx, sy, sw, sh) de la imagen en un lienzo w×h y lo devuelve como JPEG */
-async function toJpeg(img: HTMLImageElement, src: [number, number, number, number], w: number, h: number, quality: number): Promise<Blob> {
+export async function cropToBlob(img: HTMLImageElement, src: [number, number, number, number], w: number, h: number, quality: number): Promise<Blob> {
   const c = document.createElement("canvas");
   c.width = Math.max(1, Math.round(w));
   c.height = Math.max(1, Math.round(h));
@@ -62,7 +62,7 @@ export async function resizeImage(file: File, max = 960, quality = 0.82): Promis
   const img = await load(file);
   if (img instanceof Blob) return img;
   const W = img.naturalWidth, H = img.naturalHeight, k = Math.min(1, max / Math.max(W, H));
-  return toJpeg(img, [0, 0, W, H], W * k, H * k, quality);
+  return cropToBlob(img, [0, 0, W, H], W * k, H * k, quality);
 }
 
 /* Recorta al centro con la proporción w:h y reduce a w×h como máximo (portada del perfil). Los GIF van tal cual. */
@@ -72,7 +72,7 @@ export async function cropImage(file: File, w = 1500, h = 500, quality = 0.82): 
   const W = img.naturalWidth, H = img.naturalHeight, ratio = w / h;
   const sw = Math.min(W, H * ratio), sh = sw / ratio;
   const k = Math.min(1, w / sw);
-  return toJpeg(img, [(W - sw) / 2, (H - sh) / 2, sw, sh], sw * k, sh * k, quality);
+  return cropToBlob(img, [(W - sw) / 2, (H - sh) / 2, sw, sh], sw * k, sh * k, quality);
 }
 
 /* Mensaje de error para cualquier fallo de resizeImage */
@@ -80,3 +80,21 @@ export const imageErrorMsg = (e: unknown) => (e instanceof ImageError ? e.messag
 
 /* Extensión y tipo con los que se guarda en Storage */
 export const storedType = (b: Blob) => (b.type === "image/gif" ? { ext: "gif", type: "image/gif" } : { ext: "jpg", type: "image/jpeg" });
+
+/* ¿Se sube tal cual (GIF animado) o pasa por el recortador? */
+export const isAnimated = (f: File) => isGif(f);
+
+/* Abre la foto para el recortador. La URL queda viva mientras se muestra: el que llama la libera con URL.revokeObjectURL. */
+export function loadForCrop(file: File): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => {
+      URL.revokeObjectURL(img.src);
+      reject(new ImageError(isHeic(file)
+        ? "Este navegador no puede leer fotos HEIC (iPhone). Súbela desde Safari, o en el iPhone ve a Ajustes → Cámara → Formatos → «Más compatible»."
+        : "No se pudo leer la imagen. Usa JPG, PNG, WebP o GIF."));
+    };
+    img.src = URL.createObjectURL(file);
+  });
+}

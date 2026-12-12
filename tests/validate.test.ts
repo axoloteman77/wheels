@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkEmail, checkHandle, checkName, checkPassword, checkSignup, normHandle, safeNext } from "@/lib/validate";
+import { checkEmail, checkHandle, checkName, checkPassword, checkSignup, normHandle, normPhone, safeNext } from "@/lib/validate";
 
 describe("registro", () => {
   it("acepta datos válidos", () => {
@@ -51,5 +51,20 @@ describe("safeNext (evita redirigir a otros sitios)", () => {
     expect(safeNext("/\\malo.com")).toBeNull();
     expect(safeNext("")).toBeNull();
     expect(safeNext(null)).toBeNull();
+  });
+});
+
+describe("normPhone", () => {
+  it("agrega +591 a un celular boliviano de 8 dígitos", () => {
+    expect(normPhone("7000 0000")).toBe("+59170000000");
+    expect(normPhone("70-000-000")).toBe("+59170000000");
+  });
+  it("respeta el código de país", () => {
+    expect(normPhone("+54 9 11 1234 5678")).toBe("+5491112345678");
+    expect(normPhone("0059170000000")).toBe("+59170000000");
+  });
+  it("rechaza lo que no es un número", () => {
+    expect(normPhone("hola")).toBeNull();
+    expect(normPhone("123")).toBeNull();
   });
 });

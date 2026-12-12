@@ -59,7 +59,8 @@ function Bell() {
             <ul>
               {items.map(n => {
                 const u = byId(n.who), name = u?.name ?? "Alguien";
-                const href = n.kind === "follow" ? (u ? `/u/${u.handle}` : "/") : `/p/${n.postId}${n.kind === "comment" ? "#comentarios" : ""}`;
+                const href = n.kind === "follow" ? (u ? `/u/${u.handle}` : "/")
+                  : `/p/${n.postId}${n.kind === "comment" ? "#comentarios" : n.kind.startsWith("offer") ? "#ofertas" : ""}`;
                 return (
                   <li key={n.id} className={n.created > seen ? "new" : undefined}>
                     <Link href={href} onClick={() => setOpen(false)}>
@@ -68,6 +69,9 @@ function Bell() {
                         <b>{name}</b>{" "}
                         {n.kind === "respect" ? <>le dio Respect a <b>«{title(n.postId)}»</b></>
                           : n.kind === "comment" ? <>comentó en <b>«{title(n.postId)}»</b>: {n.body && n.body.length > 60 ? `${n.body.slice(0, 59)}…` : n.body}</>
+                          : n.kind === "offer" ? <>ofertó <b>{n.body}</b> por <b>«{title(n.postId)}»</b></>
+                          : n.kind === "offer_ok" ? <>aceptó tu oferta por <b>«{title(n.postId)}»</b>. Te escribirá por WhatsApp</>
+                          : n.kind === "offer_no" ? <>rechazó tu oferta por <b>«{title(n.postId)}»</b></>
                           : <>empezó a seguirte</>}
                         <small className="mono">{ago(n.created)}</small>
                       </p>

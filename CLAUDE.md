@@ -90,3 +90,10 @@ La `service_role` key nunca va al cliente ni al repositorio. Mantén la forma de
 - `/`, `/p/[id]` y `/u/[handle]` son públicas y llegan armadas del servidor (`src/lib/ssr.ts`, prop `initial`) con JSON-LD y canonical. `/` se regenera cada 60 s.
 - `sitemap.ts` y `robots.ts` en `src/app`. URL del sitio: `src/lib/site.ts`.
 - Fuentes con `next/font/google` (necesita internet al hacer build; Vercel lo tiene).
+
+## Recortar fotos, editar, venta y ofertas (dic 2026)
+- `Cropper.tsx`: encuadre propio (arrastrar, zoom con barra/rueda/pellizco). Avatar 1:1 (círculo), portada 3:1, publicaciones 4:3 / cuadrada / original. Los GIF no pasan por el recortador.
+- Editar publicación: `postOpen` puede ser `true` (nueva) o un `PostRec` (editar) → `PostModal`; guarda con `editPost`/`updatePost`.
+- Venta: `posts.for_sale`, `price` (Bs) y `sold`. Etiqueta `SalePill`, filtro "En venta" en el Vault y pestaña en el perfil.
+- Ofertas (`Offers.tsx`): el comprador oferta y guarda su WhatsApp en `contacts` (privado, solo el dueño lo lee). El vendedor acepta/rechaza y recibe el número con `offer_phone()` solo si aceptó; abre `wa.me`. Reglas en la migración `20261212010000_sale_offers.sql` (probadas con Postgres local).
+- Números: `normPhone` en validate.ts (sin código de país asume +591).
