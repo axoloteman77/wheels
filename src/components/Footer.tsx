@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { SUPPORT_PHONE, SUPPORT_WA } from "@/lib/site";
+import { SUPPORT_EMAIL } from "@/lib/site";
 import { Logo } from "./ui";
 
 /* Pie de página (solo en escritorio: en el celular está la barra de abajo) */
@@ -20,7 +20,7 @@ export function Footer() {
       </nav>
       <div className="fcol">
         <p className="mono">Contacto</p>
-        <a href={SUPPORT_WA} target="_blank" rel="noopener noreferrer">WhatsApp {SUPPORT_PHONE}</a>
+        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
       </div>
       <p className="mono fbase">Hecho por Mijael · © {new Date().getFullYear()} CollectorHub</p>
     </footer>

@@ -3,7 +3,7 @@
 import { supabase } from "@/lib/supabase/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { storedType } from "@/lib/image";
-import { SUPPORT_PHONE } from "@/lib/site";
+import { SUPPORT_EMAIL } from "@/lib/site";
 
 export type Role = "admin" | "user";
 export type UserRec = { id: string; name: string; handle: string; role: Role; created: number; avatar?: string; pub: boolean; banner?: string; theme?: string };
@@ -27,7 +27,7 @@ export function errMsg(e: { message?: string; code?: string } | null | undefined
   const m = e.message ?? "";
   // Se acabaron los correos del día (Brevo gratis: 300/día) o de la hora (Supabase): que escriban al soporte
   if (/email rate limit|over_email_send_rate_limit|error sending .*email/i.test(m) || e.code === "over_email_send_rate_limit")
-    return `No pudimos enviarte el correo: llegamos al límite de envíos por hoy. Escríbenos por WhatsApp al ${SUPPORT_PHONE} y te ayudamos.`;
+    return `No pudimos enviarte el correo: llegamos al límite de envíos por hoy. Escríbenos a ${SUPPORT_EMAIL} y te ayudamos.`;
   if (/Invalid login credentials/i.test(m)) return "Correo o contraseña incorrectos.";
   if (/Email not confirmed/i.test(m)) return "Confirma tu correo antes de entrar (revisa tu bandeja).";
   if (/already registered|already been registered|already exists/i.test(m) || e.code === "user_already_exists" || e.code === "email_exists") return "Ya hay una cuenta con ese correo.";

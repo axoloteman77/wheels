@@ -70,9 +70,9 @@ describe("registro con un correo que ya existe", () => {
 });
 
 describe("límite de correos", () => {
-  it("pide escribir al soporte por WhatsApp", () => {
-    expect(errMsg({ message: "email rate limit exceeded", code: "over_email_send_rate_limit" })).toMatch(/WhatsApp al \+591 64727294/);
-    expect(errMsg({ message: "Error sending confirmation email" })).toMatch(/64727294/);
+  it("pide escribir al correo de soporte", () => {
+    expect(errMsg({ message: "email rate limit exceeded", code: "over_email_send_rate_limit" })).toMatch(/canamanimijael@gmail\.com/);
+    expect(errMsg({ message: "Error sending confirmation email" })).toMatch(/canamanimijael@gmail\.com/);
   });
   it("otros límites siguen pidiendo esperar", () => {
     expect(errMsg({ message: "Request rate limit reached" })).toMatch(/Espera/);
