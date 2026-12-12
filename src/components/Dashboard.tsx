@@ -5,7 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { Odometer } from "./Odometer";
 import { SplitText } from "./SplitText";
 import { Avatar, Icon } from "./ui";
-import { adminMetrics, ago, type Metrics } from "@/lib/store";
+import { LIMITS, adminMetrics, adminUsage, ago, type Metrics, type Usage } from "@/lib/store";
 
 /* Botón de dos pasos: primero "Eliminar", luego "¿Seguro?" */
 function Danger({ label, onRun }: { label: string; onRun: () => void }) {
@@ -45,6 +45,45 @@ function Activity({ days }: { days: Metrics["activity"] }) {
 }
 
 /* Silueta de KPIs, gráfico y paneles mientras llegan las métricas */
+const mb = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(2)} GB` : `${(b / 1024 ** 2).toFixed(1)} MB`);
+
+/* Uso del plan gratis: barras que se ponen naranjas desde el 80 % */
+function UsagePanel() {
+  const [u, setU] = useState<Usage | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    adminUsage().then(r => { if (alive) setU(r); }, (e: Error) => { if (alive) setErr(e.message); });
+    return () => { alive = false; };
+  }, []);
+  const rows: { l: string; v: number; max: number; txt: string; note?: string }[] = u ? [
+    { l: "Base de datos", v: u.dbBytes, max: LIMITS.dbBytes, txt: `${mb(u.dbBytes)} de 500 MB` },
+    { l: "Fotos", v: u.storageBytes, max: LIMITS.storageBytes, txt: `${mb(u.storageBytes)} de 1 GB · ${u.files} archivos` },
+    { l: "Usuarios activos (30 días)", v: u.mau, max: LIMITS.mau, txt: `${u.mau} de 50.000 · ${u.users} cuentas` },
+    { l: "Correos hoy (Brevo)", v: u.emailsToday, max: LIMITS.emailsDay, txt: `${u.emailsToday} de 300`, note: "aprox." },
+    { l: "Correos última hora (Supabase)", v: u.emailsHour, max: LIMITS.emailsHour, txt: `${u.emailsHour} de 30`, note: "aprox." },
+  ] : [];
+  return (
+    <section className="card usage">
+      <div className="chead"><h3>Uso del plan gratis</h3><a className="link" href="https://supabase.com/dashboard/org/wmrrczgnqsqlkuvjgvkq/usage" target="_blank" rel="noopener noreferrer">Ver descargas en Supabase</a></div>
+      {err ? <p className="err">{err}</p> : !u ? <i className="sk h120 w100p" /> : (
+        <div className="bars">
+          {rows.map(x => {
+            const pct = Math.min(100, (x.v / x.max) * 100);
+            return (
+              <div className={`ubar${pct >= 80 ? " warn" : ""}`} key={x.l}>
+                <span>{x.l}{x.note && <small className="mu"> · {x.note}</small>}</span>
+                <div className="track"><i style={{ width: `${Math.max(pct, 1)}%` }} /></div>
+                <span className="mono">{x.txt}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function MetricsSkeleton() {
   return (
     <div aria-busy="true" aria-label="Cargando métricas">
@@ -114,6 +153,8 @@ export default function Dashboard() {
               </div>
             ))}
           </div>
+
+          <UsagePanel />
 
           <section className="card">
             <div className="chead"><h3>Actividad</h3><span className="mono mu">Últimos {m.activity.length} días</span></div>

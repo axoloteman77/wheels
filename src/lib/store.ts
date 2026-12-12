@@ -172,6 +172,17 @@ type MetricsRow = {
   channels: { channel: string; n: number }[];
 };
 
+/* Uso del plan gratis (solo admin). Límites del plan Free de Supabase y de Brevo. */
+export type Usage = { dbBytes: number; storageBytes: number; files: number; users: number; mau: number; emailsToday: number; emailsHour: number };
+export const LIMITS = { dbBytes: 500 * 1024 ** 2, storageBytes: 1024 ** 3, mau: 50000, emailsDay: 300, emailsHour: 30 };
+export async function adminUsage(): Promise<Usage> {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const { data, error } = await supabase().rpc("admin_usage", { tz });
+  if (error) throw new Error(/admin_usage/.test(error.message) && /function|schema cache/i.test(error.message) ? "Falta correr la migración de uso en Supabase." : errMsg(error)!);
+  const r = data as Record<string, number>;
+  return { dbBytes: r.db_bytes, storageBytes: r.storage_bytes, files: r.storage_files, users: r.users, mau: r.mau, emailsToday: r.emails_today, emailsHour: r.emails_hour };
+}
+
 /* Se pasa la zona horaria del navegador para que "hoy" y los días del gráfico sean los del admin */
 export async function adminMetrics(): Promise<Metrics> {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
