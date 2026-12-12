@@ -11,5 +11,5 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  return <Vault initial={await ssrFeed()} />;
+  return <Vault initial={await ssrFeed(10)} />;
 }

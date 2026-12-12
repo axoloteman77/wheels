@@ -52,7 +52,7 @@ export function useAuth() {
   return c;
 }
 
-const FIRST = 20; // publicaciones de la primera carga
+const FIRST = 10; // publicaciones de la primera carga (el resto llega en segundo plano)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { say } = useApp();
