@@ -68,3 +68,13 @@ describe("registro con un correo que ya existe", () => {
     expect(errMsg({ code: "user_already_exists", message: "User already registered" })).toMatch(/Ya hay una cuenta/);
   });
 });
+
+describe("límite de correos", () => {
+  it("pide escribir al soporte por WhatsApp", () => {
+    expect(errMsg({ message: "email rate limit exceeded", code: "over_email_send_rate_limit" })).toMatch(/WhatsApp al \+591 64727294/);
+    expect(errMsg({ message: "Error sending confirmation email" })).toMatch(/64727294/);
+  });
+  it("otros límites siguen pidiendo esperar", () => {
+    expect(errMsg({ message: "Request rate limit reached" })).toMatch(/Espera/);
+  });
+});

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ChangeEvent, type
 import { useRouter } from "next/navigation";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
-import { IMAGE_ACCEPT, isAnimated, isImageFile } from "@/lib/image";
+import { IMAGE_ACCEPT, isImageFile } from "@/lib/image";
 import { Cropper } from "./Cropper";
 import { PRESETS, parseTheme, themeVars, type PresetId } from "@/lib/theme";
 import { Avatar, Icon } from "./ui";
@@ -44,16 +44,13 @@ export function ProfileEdit({ open, onClose }: { open: boolean; onClose: () => v
 
   if (!user) return null;
 
-  const pick = (banner: boolean) => async (e: ChangeEvent<HTMLInputElement>) => {
+  const pick = (banner: boolean) => (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     e.target.value = "";
     if (!f) return;
-    if (!isImageFile(f)) { setErr("El archivo debe ser una imagen (JPG, PNG, WebP o GIF)."); return; }
+    if (!isImageFile(f)) { setErr("El archivo debe ser una imagen (JPG, PNG o WebP)."); return; }
     setErr(null);
-    if (isAnimated(f)) { // los GIF se suben tal cual (recortarlos rompería la animación)
-      if (f.size > 5 * 1024 * 1024) { setErr("El GIF pesa más de 5 MB. Prueba con uno más chico."); return; }
-      use(banner, f);
-    } else setCrop({ file: f, banner });
+    setCrop({ file: f, banner }); // todas pasan por el recortador y se guardan como JPG (un GIF queda en su primer cuadro)
   };
   const use = (banner: boolean, b: Blob) => {
     if (banner) { setBFile(b); setBPreview(URL.createObjectURL(b)); }

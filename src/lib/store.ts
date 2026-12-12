@@ -3,6 +3,7 @@
 import { supabase } from "@/lib/supabase/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { storedType } from "@/lib/image";
+import { SUPPORT_PHONE } from "@/lib/site";
 
 export type Role = "admin" | "user";
 export type UserRec = { id: string; name: string; handle: string; role: Role; created: number; avatar?: string; pub: boolean; banner?: string; theme?: string };
@@ -24,6 +25,9 @@ const t = (iso: string) => new Date(iso).getTime();
 export function errMsg(e: { message?: string; code?: string } | null | undefined): Result {
   if (!e) return null;
   const m = e.message ?? "";
+  // Se acabaron los correos del día (Brevo gratis: 300/día) o de la hora (Supabase): que escriban al soporte
+  if (/email rate limit|over_email_send_rate_limit|error sending .*email/i.test(m) || e.code === "over_email_send_rate_limit")
+    return `No pudimos enviarte el correo: llegamos al límite de envíos por hoy. Escríbenos por WhatsApp al ${SUPPORT_PHONE} y te ayudamos.`;
   if (/Invalid login credentials/i.test(m)) return "Correo o contraseña incorrectos.";
   if (/Email not confirmed/i.test(m)) return "Confirma tu correo antes de entrar (revisa tu bandeja).";
   if (/already registered|already been registered|already exists/i.test(m) || e.code === "user_already_exists" || e.code === "email_exists") return "Ya hay una cuenta con ese correo.";
@@ -32,7 +36,7 @@ export function errMsg(e: { message?: string; code?: string } | null | undefined
   if (/Auth session missing|session_not_found/i.test(m)) return "El enlace expiró o ya se usó. Pide uno nuevo desde Iniciar sesión.";
   if (/banner_url|theme/i.test(m) && /column|schema cache/i.test(m)) return "Falta correr la migración de portada y colores en Supabase.";
   if (/Bucket not found/i.test(m)) return "Falta configurar el almacenamiento de fotos en Supabase (migración de Storage).";
-  if (/mime type|not supported|invalid_mime/i.test(m)) return "Ese formato de imagen no está permitido. Usa JPG, PNG, WebP o GIF.";
+  if (/mime type|not supported|invalid_mime/i.test(m)) return "Ese formato de imagen no está permitido. Usa JPG, PNG o WebP.";
   if (/exceeded|too large|payload/i.test(m)) return "La foto pesa demasiado (máximo 5 MB).";
   if (/rate limit/i.test(m)) return "Demasiados intentos. Espera un momento y prueba otra vez.";
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Sin conexión con el servidor. Revisa tu internet.";
@@ -76,7 +80,7 @@ export async function requestPasswordReset(email: string): Promise<Result> {
     redirectTo: `${location.origin}/auth/confirm?next=/auth/reset`,
   });
   if (!error) return null;
-  return /rate limit|Failed to fetch|NetworkError|Load failed/i.test(error.message) ? errMsg(error) : null;
+  return /rate limit|error sending|Failed to fetch|NetworkError|Load failed/i.test(error.message) ? errMsg(error) : null;
 }
 
 /* Cambia la contraseña del usuario con sesión (la de recuperación que abre /auth/confirm) */

@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { Header, BottomNav } from "./Header";
 import { Skeleton } from "./Shell";
+import { Footer } from "./Footer";
 import { safeNext } from "@/lib/validate";
 
 /* Protege las rutas según la sesión:
@@ -34,7 +35,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   useEffect(() => { if (to) router.replace(to); }, [to, router]);
 
   if (onAuthFlow) return <main>{children}</main>;
-  if (!ready && isPublic) return <><Header /><main>{children}</main></>;
+  if (!ready && isPublic) return <><Header /><main>{children}</main><Footer /></>;
   if (!ready || to) return to?.startsWith("/login") || onLogin ? null : <Skeleton />;
   return (
     <>
@@ -48,6 +49,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
         )}
         {children}
       </main>
+      {!onLogin && <Footer />}
       {!onLogin && user && <BottomNav />}
     </>
   );
