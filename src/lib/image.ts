@@ -1,6 +1,5 @@
-/* Prepara una foto antes de subirla a Storage.
-   - GIF: se sube tal cual para no perder la animación (máx. 5 MB, el límite del bucket).
-   - JPG, PNG, WebP, AVIF, BMP…: se reduce (lado mayor ≤ max) y se guarda como JPEG.
+/* Prepara una foto antes de subirla a Storage: pasa por el recortador (Cropper) y se guarda como JPEG.
+   - Cualquier formato que lea el navegador (JPG, PNG, WebP, AVIF, BMP; de un GIF queda el primer cuadro).
      Las transparencias se rellenan con el fondo oscuro de la app en vez de quedar negras.
    - HEIC/HEIF (fotos de iPhone): solo algunos navegadores (Safari) las leen; si no, se explica qué hacer. */
 
@@ -11,36 +10,12 @@ const BG = "#141020"; // --s1
 export class ImageError extends Error {}
 
 const isHeic = (f: File) => /image\/hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name);
-const isGif = (f: File) => f.type === "image/gif" || (!f.type && /\.gif$/i.test(f.name));
 
 /* ¿Parece una imagen? (algunos navegadores no le ponen tipo a los HEIC) */
 export const isImageFile = (f: File) => f.type.startsWith("image/") || isHeic(f) || /\.(jpe?g|png|gif|webp|avif|bmp)$/i.test(f.name);
 
 /* Texto para el atributo accept de los <input type="file"> */
 export const IMAGE_ACCEPT = "image/*,.heic,.heif";
-
-function decode(file: File): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("decode")); };
-    img.src = url;
-  });
-}
-
-async function load(file: File): Promise<HTMLImageElement | Blob> {
-  if (isGif(file)) {
-    if (file.size > MAX_BYTES) throw new ImageError("El GIF pesa más de 5 MB. Prueba con uno más corto o más chico.");
-    return file.type ? file : new Blob([file], { type: "image/gif" });
-  }
-  try { return await decode(file); }
-  catch {
-    throw new ImageError(isHeic(file)
-      ? "Este navegador no puede leer fotos HEIC (iPhone). Súbela desde Safari, o en el iPhone ve a Ajustes → Cámara → Formatos → «Más compatible»."
-      : "No se pudo leer la imagen. Usa JPG, PNG, WebP o GIF.");
-  }
-}
 
 /* Dibuja el recorte (sx, sy, sw, sh) de la imagen en un lienzo w×h y lo devuelve como JPEG */
 export async function cropToBlob(img: HTMLImageElement, src: [number, number, number, number], w: number, h: number, quality: number): Promise<Blob> {
@@ -58,31 +33,11 @@ export async function cropToBlob(img: HTMLImageElement, src: [number, number, nu
   return blob;
 }
 
-export async function resizeImage(file: File, max = 960, quality = 0.82): Promise<Blob> {
-  const img = await load(file);
-  if (img instanceof Blob) return img;
-  const W = img.naturalWidth, H = img.naturalHeight, k = Math.min(1, max / Math.max(W, H));
-  return cropToBlob(img, [0, 0, W, H], W * k, H * k, quality);
-}
-
-/* Recorta al centro con la proporción w:h y reduce a w×h como máximo (portada del perfil). Los GIF van tal cual. */
-export async function cropImage(file: File, w = 1500, h = 500, quality = 0.82): Promise<Blob> {
-  const img = await load(file);
-  if (img instanceof Blob) return img;
-  const W = img.naturalWidth, H = img.naturalHeight, ratio = w / h;
-  const sw = Math.min(W, H * ratio), sh = sw / ratio;
-  const k = Math.min(1, w / sw);
-  return cropToBlob(img, [(W - sw) / 2, (H - sh) / 2, sw, sh], sw * k, sh * k, quality);
-}
-
 /* Mensaje de error para cualquier fallo de resizeImage */
-export const imageErrorMsg = (e: unknown) => (e instanceof ImageError ? e.message : "No se pudo leer la imagen. Usa JPG, PNG, WebP o GIF.");
+export const imageErrorMsg = (e: unknown) => (e instanceof ImageError ? e.message : "No se pudo leer la imagen. Usa JPG, PNG o WebP.");
 
 /* Extensión y tipo con los que se guarda en Storage */
 export const storedType = (b: Blob) => (b.type === "image/gif" ? { ext: "gif", type: "image/gif" } : { ext: "jpg", type: "image/jpeg" });
-
-/* ¿Se sube tal cual (GIF animado) o pasa por el recortador? */
-export const isAnimated = (f: File) => isGif(f);
 
 /* Abre la foto para el recortador. La URL queda viva mientras se muestra: el que llama la libera con URL.revokeObjectURL. */
 export function loadForCrop(file: File): Promise<HTMLImageElement> {
@@ -93,7 +48,7 @@ export function loadForCrop(file: File): Promise<HTMLImageElement> {
       URL.revokeObjectURL(img.src);
       reject(new ImageError(isHeic(file)
         ? "Este navegador no puede leer fotos HEIC (iPhone). Súbela desde Safari, o en el iPhone ve a Ajustes → Cámara → Formatos → «Más compatible»."
-        : "No se pudo leer la imagen. Usa JPG, PNG, WebP o GIF."));
+        : "No se pudo leer la imagen. Usa JPG, PNG o WebP."));
     };
     img.src = URL.createObjectURL(file);
   });

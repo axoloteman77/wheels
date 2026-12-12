@@ -4,7 +4,7 @@ import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
 import { Icon } from "./ui";
 import { Cropper } from "./Cropper";
-import { IMAGE_ACCEPT, MAX_BYTES, isAnimated, isImageFile } from "@/lib/image";
+import { IMAGE_ACCEPT, isImageFile } from "@/lib/image";
 import type { PostRec } from "@/lib/store";
 
 const CHANNELS = ["r/HotWheels", "r/Customs", "r/LEGO", "r/JDM"];
@@ -60,12 +60,9 @@ function PostForm({ editing }: { editing: PostRec | null }) {
     const f = e.target.files?.[0];
     e.target.value = ""; // permite volver a elegir el mismo archivo
     if (!f) return;
-    if (!isImageFile(f)) { setErr("El archivo debe ser una imagen (JPG, PNG, WebP o GIF)."); return; }
+    if (!isImageFile(f)) { setErr("El archivo debe ser una imagen (JPG, PNG o WebP)."); return; }
     setErr(null);
-    if (isAnimated(f)) { // los GIF se suben tal cual (recortarlos rompería la animación)
-      if (f.size > MAX_BYTES) setErr("El GIF pesa más de 5 MB. Prueba con uno más chico.");
-      else setFile(f.type ? f : new Blob([f], { type: "image/gif" }));
-    } else setCrop(f);
+    setCrop(f); // todas pasan por el recortador y se guardan como JPG (un GIF queda en su primer cuadro)
   };
 
   const submit = async (e: FormEvent) => {
@@ -101,7 +98,7 @@ function PostForm({ editing }: { editing: PostRec | null }) {
         {shown
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={shown} alt="Vista previa de tu foto" />
-          : <span>Agregar foto<small>JPG, PNG, WebP o GIF · máx. 5 MB</small></span>}
+          : <span>Agregar foto<small>JPG, PNG o WebP</small></span>}
         <input type="file" accept={IMAGE_ACCEPT} onChange={pickFile} aria-label={shown ? "Cambiar foto" : "Agregar foto"} />
       </label>
       <label className="field">Título

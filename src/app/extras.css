@@ -286,3 +286,13 @@ input,select,textarea{font-size:16px!important}
 #ofertas h3{margin-bottom:10px}
 .gtabs{max-width:100%;overflow-x:auto;scrollbar-width:none}
 .gtabs button{white-space:nowrap}
+
+/* Pie de página (escritorio) */
+.sitefoot{display:grid;grid-template-columns:2fr 1fr 1fr;gap:32px;max-width:1480px;margin:40px auto 0;padding:32px;border-top:1px solid var(--line)}
+.sitefoot .about p{margin-top:10px;max-width:440px;font-size:14px}
+.sitefoot .fcol{display:grid;align-content:start;gap:6px}
+.sitefoot .fcol a{color:var(--tx);font-size:14px;min-height:28px;display:flex;align-items:center}
+.sitefoot .fcol a:hover{color:var(--lav)}
+.sitefoot .fbase{grid-column:1/-1;padding-top:16px;border-top:1px solid var(--line)}
+.sitefoot .brand-in{font:700 20px var(--head)}
+@media (max-width:860px){.sitefoot{display:none}}
