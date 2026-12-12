@@ -98,3 +98,9 @@ La `service_role` key nunca va al cliente ni al repositorio. Mantén la forma de
 - Ofertas (`Offers.tsx`): el comprador oferta y guarda su WhatsApp en `contacts` (privado, solo el dueño lo lee). El vendedor acepta/rechaza y recibe el número con `offer_phone()` solo si aceptó; abre `wa.me`. Reglas en la migración `20261212010000_sale_offers.sql` (probadas con Postgres local).
 - Números: `normPhone` en validate.ts (sin código de país asume +591).
 - Soporte: `SUPPORT_EMAIL` en `src/lib/site.ts`. Se muestra si se acaban los correos (errMsg) y en el pie de página (`Footer.tsx`, solo escritorio).
+
+## Categorías y dashboard (dic 2026)
+- `src/lib/categories.ts`: categorías (autos, lego, figuras, gunpla, cartas, otros) con subcategorías y marcas. En la base: `posts.channel` = categoría, `posts.scale` = subcategoría, `posts.brand` = marca (solo autos). Etiquetas opcionales, máx. 3.
+- Vender: el trigger `posts_on_sold` guarda `sold_at` y `sold_price` (oferta aceptada o precio pedido) y rechaza ofertas pendientes.
+- Dashboard en pestañas: Resumen (KPIs, uso del plan, actividad) · Ventas · Comunidad · Gestión (tablas para borrar). Datos: `admin_metrics`, `admin_usage`, `admin_stats` (solo admin).
+- Supabase actual: proyecto `gkfauzvaczswxpsjmofo` en São Paulo (sa-east-1); Vercel en gru1.

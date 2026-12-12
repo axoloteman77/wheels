@@ -304,3 +304,14 @@ input,select,textarea{font-size:16px!important}
 .ubar.warn .track i{background:var(--org)}
 .ubar.warn .mono{color:var(--org)}
 @media (max-width:860px){.ubar{grid-template-columns:1fr;gap:4px}.ubar .mono{text-align:left}}
+
+/* Dashboard en pestañas */
+.dtabs{margin:18px 0 6px}
+.kpis.four{grid-template-columns:repeat(4,1fr)}
+@media (max-width:1100px){.kpis.four{grid-template-columns:repeat(2,1fr)}}
+.warnt{color:var(--org);font-size:13px}
+/* Categorías del inicio: una fila deslizable en el celular */
+@media (max-width:860px){.chips.cats{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-16px;padding-right:16px}.chips.cats .chip{flex:none}}
+.bar.wide{grid-template-columns:minmax(90px,140px) 1fr auto}
+.bar.wide>span:last-child{white-space:nowrap;text-align:right}
+.cols14.short{height:110px;margin-bottom:8px}

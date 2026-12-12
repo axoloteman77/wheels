@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { MouseEvent } from "react";
-import { CHIPS } from "@/data/data";
+import { CATS, catLabel, catShort } from "@/lib/categories";
 import { Avatar, Icon, Photo, Wheel, spin } from "./ui";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
@@ -93,7 +93,7 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
     <article className={`card post${full ? "" : " tap"}`} onClick={openPost}>
       <header>
         <Avatar name={p.a} src={avatarOf(p.uid)} />
-        <div><strong><Link href={`/u/${handle}`}>{p.a}</Link> <span className="mu">{p.u}</span></strong><span className="mu">{p.c} · {ago(p.created)}</span></div>
+        <div><strong><Link href={`/u/${handle}`}>{p.a}</Link> <span className="mu">{p.u}</span></strong><span className="mu">{catShort(p.c)} · {ago(p.created)}</span></div>
         {user && <Menu label="Más opciones" trigger={<Icon n="dots" />}>
           {close => <>
             {user.id === p.uid && <button role="menuitem" onClick={() => { close(); setPostOpen(p); }}><Icon n="edit" />Editar</button>}
@@ -115,7 +115,8 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
       </header>
       <Photo name={p.img} h={p.h} src={p.photo}><span className="tagpill">{p.sc}</span><SalePill p={p} /></Photo>
       <div className="ptags">
-        {p.tags.map((g, i) => <span key={g} className={`tag${i === 0 && /Custom|MOC/.test(g) ? " org" : ""}`}>{i ? "#" : ""}{g}</span>)}
+        {p.brand && <span className="tag">{p.brand}</span>}
+        {p.tags.map(g => <span key={g} className={`tag${/Custom|MOC/.test(g) ? " org" : ""}`}>#{g}</span>)}
       </div>
       <h3>{full ? p.ti : <Link href={`/p/${p.id}`}>{p.ti}</Link>}</h3>
       {p.d && !full && <button className="more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Ver menos" : "Ver más"}</button>}
@@ -152,7 +153,8 @@ export default function Vault({ initial = [] }: { initial?: PostRec[] }) {
   const [q, setQ] = useState("");
   const [pg, setPg] = useState(1);
   const [fOpen, setFOpen] = useState(false);
-  const [fc, setFc] = useState(""), [fs, setFs] = useState(""), [fsale, setFsale] = useState(false);
+  // Filtros: categoría, subcategoría, marca y "en venta"
+  const [fc, setFc] = useState(""), [fs, setFs] = useState(""), [fb, setFb] = useState(""), [fsale, setFsale] = useState(false);
   const hunt = useRef<HTMLDivElement>(null);
   // Perfiles tocados en esta visita: siguen en la lista aunque ya los sigas, para que no salten al hacer clic
   const [touched, setTouched] = useState<Set<string>>(() => new Set());
@@ -162,23 +164,26 @@ export default function Vault({ initial = [] }: { initial?: PostRec[] }) {
   // Sin contar el Respect propio, para que la tarjeta no salte de lugar al tocar el botón.
   const score = (p: PostRec) => p.r - (respected.has(p.id) ? 1 : 0) + (now - p.created < 3600000 ? 1000 : 0);
   const list = posts
-    .filter(p => (tab !== "follow" || following.has(p.uid)) && (!fc || p.c === fc) && (!fs || p.sc === fs) && (!fsale || (p.sale && !p.sold))
-      && (!t || flat([p.a, p.ti, p.c, p.sc, ...p.tags].join(" ")).includes(t)))
+    .filter(p => (tab !== "follow" || following.has(p.uid)) && (!fc || p.c === fc) && (!fs || p.sc === fs) && (!fb || p.brand === fb) && (!fsale || (p.sale && !p.sold))
+      && (!t || flat([p.a, p.ti, catLabel(p.c), p.sc, p.brand ?? "", ...p.tags].join(" ")).includes(t)))
     .sort(tab === "new" ? (a, b) => b.created - a.created : (a, b) => score(b) - score(a));
 
-  const pick = (v: string) => setQ(q.toLowerCase() === v.toLowerCase() ? "" : v);
-  const count = (k: "c" | "sc") => Object.entries(posts.reduce<Record<string, number>>((m, p) => { m[p[k]] = (m[p[k]] || 0) + 1; return m; }, {}))
+  const pickCat = (c: string) => { setFc(fc === c ? "" : c); setFs(""); setFb(""); };
+  const count = (ps: PostRec[], f: (p: PostRec) => string | undefined) => Object.entries(ps.reduce<Record<string, number>>((m, p) => { const k = f(p); if (k) m[k] = (m[k] || 0) + 1; return m; }, {}))
     .sort((a, b) => b[1] - a[1]);
-  const channels = count("c"), scales = count("sc");
-  const nf = (fc ? 1 : 0) + (fs ? 1 : 0) + (fsale ? 1 : 0);
+  const byCat = Object.fromEntries(count(posts, p => p.c));
+  const inCat = fc ? posts.filter(p => p.c === fc) : posts;
+  const subs = count(inCat, p => p.sc), brands = count(inCat, p => p.brand);
+  const nf = (fs ? 1 : 0) + (fb ? 1 : 0) + (fsale ? 1 : 0);
   // "Gente de tu escala": perfiles reales (menos yo y los que ya sigo), primero los que más publican
   const byUser = posts.reduce<Record<string, PostRec[]>>((m, p) => { (m[p.uid] ??= []).push(p); return m; }, {});
   const people = users
     .filter(u => u.id !== user?.id && (!following.has(u.id) || touched.has(u.id)))
     .map(u => {
       const ps = byUser[u.id] ?? [];
+      // Categoría donde más publica
       const top = Object.entries(ps.reduce<Record<string, number>>((m, p) => { m[p.c] = (m[p.c] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1])[0]?.[0];
-      return { u, n: ps.length, s: `${top ? `${top} · ` : ""}${ps.length} publicaci${ps.length === 1 ? "ón" : "ones"}` };
+      return { u, n: ps.length, s: `${top ? `${catShort(top)} · ` : ""}${ps.length} publicaci${ps.length === 1 ? "ón" : "ones"}` };
     })
     .sort((a, b) => b.n - a.n || b.u.created - a.u.created)
     .slice(0, 4);
@@ -200,9 +205,9 @@ export default function Vault({ initial = [] }: { initial?: PostRec[] }) {
           <dl className="stats"><div><dd><Odometer value={owned} /></dd><dt>Tengo</dt></div><div><dd><Odometer value={wish} /></dd><dt>Busco</dt></div></dl>
         </div>}
         <div className="card">
-          <p className="mono">Canales</p>
+          <p className="mono">Categorías</p>
           <ul className="channels">
-            {channels.map(([c, n]) => <li key={c}><button className={fc === c ? "on" : undefined} aria-pressed={fc === c} onClick={() => setFc(fc === c ? "" : c)}>{c}<span>{n}</span></button></li>)}
+            {CATS.map(c => <li key={c.id}><button className={fc === c.id ? "on" : undefined} aria-pressed={fc === c.id} onClick={() => pickCat(c.id)}>{c.label}<span>{byCat[c.id] ?? 0}</span></button></li>)}
           </ul>
         </div>
       </aside>
@@ -230,28 +235,29 @@ export default function Vault({ initial = [] }: { initial?: PostRec[] }) {
               <div className="chips">
                 <button className={`chip${fsale ? " on" : ""}`} aria-pressed={fsale} onClick={() => setFsale(!fsale)}>En venta · {posts.filter(p => p.sale && !p.sold).length}</button>
               </div>
-              <div>
-                <p className="mono">Canal</p>
-                <div className="chips">
-                  <button className={`chip${!fc ? " on" : ""}`} onClick={() => setFc("")}>Todos</button>
-                  {channels.map(([c, n]) => <button key={c} className={`chip${fc === c ? " on" : ""}`} onClick={() => setFc(c)}>{c} · {n}</button>)}
-                </div>
-              </div>
-              <div>
-                <p className="mono">Serie / escala</p>
+              {subs.length > 0 && <div>
+                <p className="mono">{fc === "autos" ? "Escala" : "Tipo"}</p>
                 <div className="chips">
                   <button className={`chip${!fs ? " on" : ""}`} onClick={() => setFs("")}>Todas</button>
-                  {scales.map(([c, n]) => <button key={c} className={`chip${fs === c ? " on" : ""}`} onClick={() => setFs(c)}>{c} · {n}</button>)}
+                  {subs.map(([c, n]) => <button key={c} className={`chip${fs === c ? " on" : ""}`} onClick={() => setFs(c)}>{c} · {n}</button>)}
                 </div>
-              </div>
+              </div>}
+              {brands.length > 0 && <div>
+                <p className="mono">Marca</p>
+                <div className="chips">
+                  <button className={`chip${!fb ? " on" : ""}`} onClick={() => setFb("")}>Todas</button>
+                  {brands.map(([c, n]) => <button key={c} className={`chip${fb === c ? " on" : ""}`} onClick={() => setFb(c)}>{c} · {n}</button>)}
+                </div>
+              </div>}
               <div className="frow">
                 <span className="mono">{list.length} resultado{list.length === 1 ? "" : "s"}</span>
-                {nf > 0 && <button className="btn ghost sm" onClick={() => { setFc(""); setFs(""); setFsale(false); }}>Limpiar filtros</button>}
+                {nf > 0 && <button className="btn ghost sm" onClick={() => { setFs(""); setFb(""); setFsale(false); }}>Limpiar filtros</button>}
               </div>
             </div>
           )}
-          <div className="chips">
-            {CHIPS.map(c => <button key={c} className={`chip${q.toLowerCase() === c.toLowerCase() ? " on" : ""}`} onClick={() => pick(c)}>#{c}</button>)}
+          <div className="chips cats" role="tablist" aria-label="Categorías">
+            <button role="tab" aria-selected={!fc} className={`chip${!fc ? " on" : ""}`} onClick={() => pickCat("")}>Todo</button>
+            {CATS.map(c => <button key={c.id} role="tab" aria-selected={fc === c.id} className={`chip${fc === c.id ? " on" : ""}`} onClick={() => pickCat(c.id)}>{c.short}</button>)}
           </div>
         </div>
 
