@@ -5,7 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { Odometer } from "./Odometer";
 import { SplitText } from "./SplitText";
 import { Avatar, Icon } from "./ui";
-import { LIMITS, adminMetrics, adminStats, adminUsage, ago, type Metrics, type Stats, type Usage } from "@/lib/store";
+import { LIMITS, REPORT_REASONS, adminMetrics, adminStats, adminUsage, ago, listReports, setReportsStatus, type Metrics, type ReportRec, type Stats, type Usage } from "@/lib/store";
 import { catLabel, catShort } from "@/lib/categories";
 
 /* Botón de dos pasos: primero "Eliminar", luego "¿Seguro?" */
@@ -252,7 +252,83 @@ function CommunityTab({ s, m }: { s: Stats; m: Metrics }) {
   );
 }
 
-const TABS = [["res", "Resumen"], ["sales", "Ventas"], ["com", "Comunidad"], ["admin", "Gestión"]] as const;
+const reasonLabel = (id: string) => REPORT_REASONS.find(r => r.id === id)?.label ?? id;
+
+/* Pestaña Denuncias: abiertas agrupadas por publicación o usuario, con acciones */
+function ReportsTab({ list, reload }: { list: ReportRec[] | null; reload: () => void }) {
+  const { posts, users, deletePost, deleteUser } = useAuth();
+  const [showDone, setShowDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!list) return <i className="sk h220 w100p" />;
+  const open = list.filter(r => r.status === "open");
+  const groups = Object.values(open.reduce<Record<string, ReportRec[]>>((m, r) => { (m[r.postId ?? `u:${r.userId}`] ??= []).push(r); return m; }, {}))
+    .sort((a, b) => b.length - a.length || b[0].created - a[0].created);
+  const who = (id: string) => users.find(u => u.id === id);
+  const act = async (rs: ReportRec[], status: ReportRec["status"], remove?: () => Promise<unknown>) => {
+    if (busy) return;
+    setBusy(true);
+    if (remove) await remove();
+    await setReportsStatus(rs.map(r => r.id), status);
+    setBusy(false);
+    reload();
+  };
+  const done = list.filter(r => r.status !== "open");
+  return (
+    <>
+      {groups.length === 0 ? <p className="empty">No hay denuncias pendientes.</p> : groups.map(g => {
+        const r0 = g[0];
+        const post = r0.postId ? posts.find(p => p.id === r0.postId) : undefined;
+        const target = r0.userId ? who(r0.userId) : undefined;
+        const counts = Object.entries(g.reduce<Record<string, number>>((m, r) => { m[r.reason] = (m[r.reason] || 0) + 1; return m; }, {}));
+        return (
+          <section className="card report" key={r0.id}>
+            <div className="chead">
+              <h3>{r0.postId
+                ? (post ? <Link href={`/p/${post.id}`}>Publicación: {post.ti}</Link> : "Publicación (ya no existe)")
+                : (target ? <Link href={`/u/${target.handle}`}>Usuario: {target.name} (@{target.handle})</Link> : "Usuario (ya no existe)")}</h3>
+              <span className="mono org">{g.length} denuncia{g.length === 1 ? "" : "s"}</span>
+            </div>
+            {post && <p className="mu note-sm">de {post.a} {post.u}</p>}
+            <div className="chips">{counts.map(([k, n]) => <span key={k} className="tag org">{reasonLabel(k)}{n > 1 ? ` ×${n}` : ""}</span>)}</div>
+            <ul className="toplist rlist">
+              {g.map(r => { const u = who(r.reporter); return (
+                <li key={r.id}>
+                  <span className="cell-user"><Avatar name={u?.name ?? "?"} src={u?.avatar} /></span>
+                  <div><strong>{u ? `@${u.handle}` : "Alguien"}</strong> <span className="mu">{reasonLabel(r.reason)} · {ago(r.created)}</span>{r.details && <p>{r.details}</p>}</div>
+                  <span />
+                </li>
+              ); })}
+            </ul>
+            <div className="oacts">
+              {post && <Danger label="Eliminar publicación" onRun={() => act(g, "resolved", () => deletePost(post.id))} />}
+              {target && target.role !== "admin" && <Danger label="Eliminar usuario" onRun={() => act(g, "resolved", () => deleteUser(target.id))} />}
+              <button className="btn ghost sm" disabled={busy} onClick={() => act(g, "resolved")}><Icon n="check" />Resuelta</button>
+              <button className="btn ghost sm" disabled={busy} onClick={() => act(g, "dismissed")}><Icon n="x" />Descartar</button>
+            </div>
+          </section>
+        );
+      })}
+      {done.length > 0 && (
+        <section className="card">
+          <button className="link" onClick={() => setShowDone(!showDone)}>{showDone ? "Ocultar" : "Ver"} historial ({done.length})</button>
+          {showDone && (
+            <ul className="toplist">
+              {done.map(r => (
+                <li key={r.id}>
+                  <span className="mono mu">{r.status === "resolved" ? "Resuelta" : "Descartada"}</span>
+                  <span>{reasonLabel(r.reason)}{r.details ? ` — ${r.details.slice(0, 80)}` : ""}</span>
+                  <span className="mu">{ago(r.created)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </>
+  );
+}
+
+const TABS = [["res", "Resumen"], ["sales", "Ventas"], ["com", "Comunidad"], ["rep", "Denuncias"], ["admin", "Gestión"]] as const;
 
 export default function Dashboard() {
   const { user, users, posts, deletePost, deleteUser } = useAuth();
@@ -262,6 +338,9 @@ export default function Dashboard() {
   const [st, setSt] = useState<Stats | null>(null);
   const [stErr, setStErr] = useState<string | null>(null);
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("res");
+  const [reps, setReps] = useState<ReportRec[] | null>(null);
+  const [repErr, setRepErr] = useState<string | null>(null);
+  const [repN, setRepN] = useState(0);
   const admin = user?.role === "admin";
 
   // Se recalcula al entrar, al reintentar y cuando el admin borra un post o un usuario
@@ -279,6 +358,12 @@ export default function Dashboard() {
     adminStats().then(r => { if (alive) { setSt(r); setStErr(null); } }, (e: Error) => { if (alive) setStErr(e.message); });
     return () => { alive = false; };
   }, [admin, nonce, posts.length]);
+  useEffect(() => {
+    if (!admin) return;
+    let alive = true;
+    listReports().then(r => { if (alive) { setReps(r); setRepErr(null); } }, (e: Error) => { if (alive) setRepErr(e.message); });
+    return () => { alive = false; };
+  }, [admin, nonce, repN, posts.length, users.length]);
 
   if (!admin) return null;
 
@@ -306,15 +391,21 @@ export default function Dashboard() {
 
       {/* Pestañas: Resumen (lo diario) · Ventas · Comunidad · Gestión (borrar usuarios y publicaciones) */}
       <div className="gtabs dtabs" role="tablist">
-        {TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>{l}</button>)}
+        {TABS.map(([k, l]) => {
+          const n = k === "rep" ? (reps ?? []).filter(r => r.status === "open").length : 0;
+          return <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : undefined} onClick={() => setTab(k)}>{l}{n > 0 && <b className="tabn">{n}</b>}</button>;
+        })}
       </div>
 
-      {tab !== "admin" && err && !m ? (
+      {tab === "rep" && (repErr ? <section className="card dash-err" role="alert"><p className="err">{repErr}</p></section>
+        : <ReportsTab list={reps} reload={() => setRepN(n => n + 1)} />)}
+
+      {tab !== "admin" && tab !== "rep" && err && !m ? (
         <section className="card dash-err" role="alert">
           <p className="err">No se pudieron cargar las métricas: {err}</p>
           <button className="btn ghost sm" onClick={retry}>Reintentar</button>
         </section>
-      ) : tab !== "admin" && !m ? <MetricsSkeleton /> : null}
+      ) : tab !== "admin" && tab !== "rep" && !m ? <MetricsSkeleton /> : null}
 
       {tab === "res" && m && (
         <>

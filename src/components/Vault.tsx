@@ -13,6 +13,7 @@ import { Magnetic } from "./Magnetic";
 import { SplitText } from "./SplitText";
 import { flyToGarage } from "@/lib/flyTo";
 import { Menu } from "./Menu";
+import { ReportDialog } from "./ReportDialog";
 
 /* Toque en cualquier parte de la tarjeta = abrir la publicación.
    Los botones y enlaces de adentro hacen lo suyo; seleccionar texto no navega. */
@@ -79,6 +80,7 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
   const { user, deletePost, respected, toggleRespect, has, toggleItem, avatarOf, setPostOpen, editPost } = useAuth();
   const [sure, setSure] = useState(false);
   const [open, setOpen] = useState(false);
+  const [report, setReport] = useState(false);
   const r = respected.has(p.id);
   const mine = user && (user.id === p.uid || user.role === "admin");
   const handle = p.u.replace(/^@/, "");
@@ -103,6 +105,7 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
               </button>
             )}
             <Link role="menuitem" href={`/u/${handle}`} onClick={close}><Icon n="user" />Ver perfil de {p.a.split(" ")[0]}</Link>
+            {user.id !== p.uid && <button role="menuitem" onClick={() => { close(); setReport(true); }}><Icon n="flag" />Denunciar</button>}
             <button role="menuitem" onClick={() => { copy(); close(); }}><Icon n="link" />Copiar enlace</button>
             {mine && (
               <button role="menuitem" className="bad" onBlur={() => setSure(false)}
@@ -113,6 +116,7 @@ export function Post({ p, full = false }: { p: PostRec; full?: boolean }) {
           </>}
         </Menu>}
       </header>
+      {report && <ReportDialog target={{ postId: p.id }} what="publicación" onClose={() => setReport(false)} />}
       <Photo name={p.img} h={p.h} src={p.photo}><span className="tagpill">{p.sc}</span><SalePill p={p} /></Photo>
       <div className="ptags">
         {p.brand && <span className="tag">{p.brand}</span>}

@@ -315,3 +315,17 @@ input,select,textarea{font-size:16px!important}
 .bar.wide{grid-template-columns:minmax(90px,140px) 1fr auto}
 .bar.wide>span:last-child{white-space:nowrap;text-align:right}
 .cols14.short{height:110px;margin-bottom:8px}
+
+/* Denuncias */
+.pacts .btn[aria-label="Denunciar usuario"]{padding:0 14px}
+@media (max-width:860px){.phead .pacts .btn[aria-label="Denunciar usuario"]{flex:0 0 auto}}
+.reasons{border:0;padding:0;margin:0;display:grid;gap:2px}
+.reasons legend{margin-bottom:6px}
+.tabn{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:8px;padding:0 6px;border-radius:10px;background:var(--org);color:#0b0914;font:700 11px var(--mono)}
+.report{margin-bottom:16px}
+.report h3 a:hover{color:var(--lav)}
+.report .chips{margin:6px 0 4px}
+.rlist li{grid-template-columns:28px 1fr 0;align-items:start;padding:8px 6px}
+.rlist li>div{min-width:0}
+.rlist p{margin:4px 0 0;font-size:14px;overflow-wrap:anywhere}
+.org{color:var(--org)}
