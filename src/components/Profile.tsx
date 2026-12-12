@@ -11,6 +11,7 @@ import { useApp } from "@/context/AppContext";
 import { themeVars } from "@/lib/theme";
 import { shareLink } from "@/lib/share";
 import { SalePill } from "./Vault";
+import { ReportDialog } from "./ReportDialog";
 import { catShort } from "@/lib/categories";
 
 const noop = () => () => {};
@@ -41,6 +42,7 @@ export default function Profile({ handle, initial }: { handle: string; initial?:
   const [picked, setTab] = useState<"posts" | "sale" | "own" | "wish" | null>(null);
   const tab = picked ?? (fromGarage ? "own" : "posts");
   const [editOpen, setEditOpen] = useState(false);
+  const [report, setReport] = useState(false);
   const [col, setCol] = useState<{ id: string; items: ItemRec[] } | null>(null);
   const showCol = !!rec && (rec.pub || rec.id === viewer);
   useEffect(() => {
@@ -93,6 +95,7 @@ export default function Profile({ handle, initial }: { handle: string; initial?:
           </div>
         )}
         {me && editOpen && <ProfileEdit open={editOpen} onClose={() => setEditOpen(false)} />}
+        {report && rec && <ReportDialog target={{ userId: rec.id }} what={`a @${handle}`} onClose={() => setReport(false)} />}
         {!me && rec && (
           <div className="pacts">
             {user
@@ -101,6 +104,7 @@ export default function Profile({ handle, initial }: { handle: string; initial?:
                 </button>
               : <Link className="btn primary" href={`/login?next=${encodeURIComponent(`/u/${handle}`)}`}><Icon n="plus" />Seguir</Link>}
             <button className="btn ghost" aria-label="Compartir perfil" onClick={share}><Icon n="share" /></button>
+            {user && <button className="btn ghost" aria-label="Denunciar usuario" title="Denunciar" onClick={() => setReport(true)}><Icon n="flag" /></button>}
           </div>
         )}
       </div>

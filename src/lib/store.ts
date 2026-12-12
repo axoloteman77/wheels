@@ -541,3 +541,42 @@ export function ago(v: number) {
   const h = Math.round(m / 60);
   return h < 24 ? `hace ${h} h` : `hace ${Math.round(h / 24)} d`;
 }
+
+/* ───────── Denuncias ─────────
+   Cualquiera con sesión denuncia una publicación o un usuario; solo el admin las ve (RLS). */
+export const REPORT_REASONS = [
+  { id: "spam", label: "Spam o publicidad" },
+  { id: "estafa", label: "Estafa o fraude" },
+  { id: "ofensivo", label: "Contenido ofensivo" },
+  { id: "falso", label: "Pieza falsa o réplica" },
+  { id: "enganoso", label: "Información engañosa" },
+  { id: "otro", label: "Otro" },
+] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number]["id"];
+export type ReportRec = {
+  id: string; reporter: string; postId?: string; userId?: string; reason: ReportReason; details: string;
+  status: "open" | "resolved" | "dismissed"; created: number;
+};
+
+export async function reportContent(uid: string, target: { postId?: string; userId?: string }, reason: ReportReason, details: string): Promise<Result> {
+  const { error } = await supabase().from("reports").insert({
+    reporter_id: uid, post_id: target.postId ?? null, user_id: target.userId ?? null, reason, details: details.trim(),
+  });
+  if (!error) return null;
+  if (error.code === "23505") return "Ya lo denunciaste. Lo estamos revisando.";
+  if (/reports/.test(error.message) && /relation|schema cache/i.test(error.message)) return "Falta correr la migración de denuncias en Supabase.";
+  return errMsg(error);
+}
+
+export async function listReports(): Promise<ReportRec[]> {
+  const { data, error } = await supabase().from("reports").select("*").order("created_at", { ascending: false }).limit(300);
+  if (error) throw new Error(/reports/.test(error.message) && /relation|schema cache/i.test(error.message) ? "Falta correr la migración de denuncias en Supabase." : errMsg(error)!);
+  return (data as { id: string; reporter_id: string; post_id: string | null; user_id: string | null; reason: ReportReason; details: string; status: ReportRec["status"]; created_at: string }[])
+    .map(r => ({ id: r.id, reporter: r.reporter_id, postId: r.post_id ?? undefined, userId: r.user_id ?? undefined, reason: r.reason, details: r.details, status: r.status, created: t(r.created_at) }));
+}
+
+export async function setReportsStatus(ids: string[], status: ReportRec["status"]): Promise<Result> {
+  const { error } = await supabase().from("reports")
+    .update({ status, resolved_at: status === "open" ? null : new Date().toISOString() }).in("id", ids);
+  return errMsg(error);
+}
