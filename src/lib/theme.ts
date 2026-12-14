@@ -81,6 +81,8 @@ export const themeName = (t?: string | null) => {
 export function applyTheme(t?: string | null) {
   if (typeof document === "undefined") return;
   const s = document.documentElement.style;
-  for (const [k, v] of Object.entries(themeVars(t))) s.setProperty(k, v);
+  const vars = themeVars(t);
+  for (const [k, v] of Object.entries(vars)) s.setProperty(k, v);
+  try { localStorage.setItem("ch_theme", JSON.stringify(vars)); } catch {}
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeVars(t)["--bg"]);
 }

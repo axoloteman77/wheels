@@ -22,7 +22,7 @@ export function Footer() {
         <p className="mono">Contacto</p>
         <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
       </div>
-      <p className="mono fbase">Hecho por Mijael · © {new Date().getFullYear()} CollectorHub</p>
+      <p className="mono fbase">© {new Date().getFullYear()} CollectorHub</p>
     </footer>
   );
 }

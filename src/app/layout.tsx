@@ -32,9 +32,15 @@ const head = Space_Grotesk({ subsets: ["latin"], weight: ["500", "700"], variabl
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0b0914" };
 
+const THEME_BOOT = `try{var v=JSON.parse(localStorage.getItem("ch_theme")||"null");if(v){var s=document.documentElement.style;for(var k in v)if(/^--[a-z-]+$/.test(k)&&/^#[0-9a-f]{6}$/i.test(v[k]))s.setProperty(k,v[k]);document.querySelector('meta[name="theme-color"]')&&document.querySelector('meta[name="theme-color"]').setAttribute("content",v["--bg"]);}}catch(e){}`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" className={`${inter.variable} ${mono.variable} ${head.variable}`}>
+    <html lang="es" className={`${inter.variable} ${mono.variable} ${head.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Pinta la última paleta usada antes de mostrar nada (así la pantalla de carga ya sale con tus colores) */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+      </head>
       <body>
         <AppProvider>
           <AuthProvider>

@@ -123,9 +123,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!suspended) return;
     signOut().then(() => say(`Tu cuenta está suspendida. Para recuperarla escríbenos a ${SUPPORT_EMAIL}`));
   }, [suspended, say]);
-  // Mi paleta pinta toda la app (sin sesión: la de por defecto)
+  // Mi paleta pinta toda la app (sin sesión: la de por defecto). Se espera a saber quién es
+  // para no pisar la paleta guardada que ya pintó la pantalla de carga.
   const myTheme = user?.theme;
-  useEffect(() => { applyTheme(myTheme); }, [myTheme]);
+  useEffect(() => { if (ready) applyTheme(myTheme); }, [ready, myTheme]);
 
   const saveProfile = async (d: ProfilePatch): Promise<Result> => {
     if (!uid || !user) return "Inicia sesión.";

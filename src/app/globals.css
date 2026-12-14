@@ -89,7 +89,7 @@ h1{font-size:clamp(30px,4.2vw,44px);letter-spacing:-.02em;margin-bottom:6px}
 .search input::placeholder{color:var(--mu)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .chip{min-height:32px;padding:0 12px;border-radius:7px;background:var(--s3);color:var(--lav);font:500 12px var(--mono)}
-.chip:hover,.chip.on{background:var(--pur);color:var(--tx)}
+.chip:hover,.chip.on{background:var(--pur);color:var(--on-pur,#fff)}
 
 .rail{display:flex;align-items:center;justify-content:space-between;margin:30px 0 12px}
 .rail h2{font-size:20px}
