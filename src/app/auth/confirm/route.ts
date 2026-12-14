@@ -1,8 +1,4 @@
-/* Destino de los enlaces de los correos de Supabase Auth. Acepta los dos formatos:
-   - Plantillas por defecto (sin SMTP propio): /auth/confirm?next=/ruta&code=...  → flujo PKCE, exchangeCodeForSession.
-     El código solo sirve en el mismo navegador donde se pidió (ahí está la cookie del code_verifier).
-   - Plantillas propias (con SMTP): /auth/confirm?token_hash=...&type=signup|recovery|...&next=/ruta → verifyOtp.
-   Abre la sesión en cookies y redirige a `next`; si falla, a /login?error=... */
+/* Destino de los enlaces de los correos de Supabase Auth.*/
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
