@@ -345,3 +345,25 @@ input,select,textarea{font-size:16px!important}
 .vrate.poor,.vval.poor{background:color-mix(in srgb,#ff4d4f 22%,transparent);color:#ff9a9b}
 .vdev{font-size:11px}
 .vnote{font-size:12px;margin-top:8px}
+
+/* Calificaciones */
+.stars{display:flex;gap:4px}
+.stars label{display:grid;cursor:pointer;padding:2px;border-radius:8px}
+.stars input{position:absolute;opacity:0;width:1px;height:1px}
+.stars input:focus-visible+.star{outline:2px solid var(--lav);outline-offset:2px;border-radius:4px}
+.star{width:34px;height:34px;fill:transparent;stroke:var(--mu);stroke-width:1.6;stroke-linejoin:round;transition:fill .12s,stroke .12s,transform .12s}
+.star.on{fill:#ffc83d;stroke:#ffc83d}
+.stars label:active .star{transform:scale(.9)}
+.stars.ro .star{width:22px;height:22px}
+.rword{min-height:20px;font-size:13px}
+.ratecard{display:flex;align-items:center;justify-content:space-between;gap:12px 18px;flex-wrap:wrap;margin-top:16px}
+.ratecard strong{display:block}
+.flink{justify-self:start;min-height:28px;padding:0;color:var(--tx);font-size:14px;text-align:left}
+.flink:hover{color:var(--lav)}
+.rgrid{display:grid;grid-template-columns:260px 1fr;gap:16px;margin-bottom:16px}
+.ravg{display:grid;justify-items:center;align-content:center;gap:8px;text-align:center}
+.ravg b{font:700 52px/1 var(--head)}
+.oplist li{grid-template-columns:28px minmax(0,1fr) max-content;align-items:start;padding:10px 6px}
+.rstars{font:700 13px var(--mono);color:#ffc83d;padding-top:2px}
+.rcom{margin:4px 0 0;font-size:14px;overflow-wrap:anywhere}
+@media (max-width:860px){.rgrid{grid-template-columns:1fr}.star{width:38px;height:38px}}

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { MouseEvent } from "react";
 import { CATS, catLabel, catShort } from "@/lib/categories";
 import { Avatar, Icon, Photo, Wheel, spin } from "./ui";
+import { RateCard } from "./Rate";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
 import { ago, type PostRec, type UserRec } from "@/lib/store";
@@ -291,6 +292,7 @@ export default function Vault({ initial = [] }: { initial?: PostRec[] }) {
               : tab === "follow" && !q && !nf ? <p className="empty">Nada nuevo de la gente que sigues.</p>
               : !posts.length ? <p className="empty">Todavía no hay hallazgos.</p>
               : <p className="empty">{q ? <>No hay piezas para «{q}».</> : "No hay piezas con estos filtros."}</p>}
+            <RateCard />
           </section>
 
           {user && <aside className="cab">

@@ -5,7 +5,8 @@ import { useAuth } from "@/context/AuthContext";
 import { Odometer } from "./Odometer";
 import { SplitText } from "./SplitText";
 import { Avatar, Icon } from "./ui";
-import { adminVitals, type VitalName, type Vitals } from "@/lib/store";
+import { adminVitals, adminRatings, deleteRating, type Ratings, type VitalName, type Vitals } from "@/lib/store";
+import { Star } from "./Rate";
 import { LIMITS, REPORT_REASONS, adminPurge, adminTrash, daysLeft, restorePost, suspendUser, type TrashRec, adminMetrics, adminStats, adminUsage, ago, listReports, setReportsStatus, type Metrics, type ReportRec, type Stats, type Usage } from "@/lib/store";
 import { catLabel, catShort } from "@/lib/categories";
 
@@ -393,6 +394,59 @@ function TrashTab() {
   );
 }
 
+/* ───────── Calificaciones de la página ───────── */
+function RatingsTab() {
+  const [r, setR] = useState<Ratings | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    adminRatings().then(d => { if (alive) setR(d); }, (e: Error) => { if (alive) setErr(e.message); });
+    return () => { alive = false; };
+  }, [n]);
+  if (err) return <section className="card dash-err" role="alert"><p className="err">{err}</p></section>;
+  if (!r) return <i className="sk h220 w100p" />;
+  if (!r.n) return <section className="card"><p className="mu">Todavía nadie calificó la página. Aparece al final del Inicio y en el pie de página.</p></section>;
+  const avg = r.avg ?? 0;
+  const max = Math.max(1, ...r.dist.map(d => d.n));
+  const del = async (id: number) => { const e = await deleteRating(id); if (e) setErr(e); else setN(x => x + 1); };
+  return (
+    <>
+      <div className="rgrid">
+        <section className="card ravg">
+          <b>{avg.toLocaleString("es-BO", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</b>
+          <div className="stars ro" aria-label={`${avg} de 5`}>{[1, 2, 3, 4, 5].map(i => <Star key={i} on={i <= Math.round(avg)} />)}</div>
+          <span className="mu">{r.n} {r.n === 1 ? "calificación" : "calificaciones"}</span>
+        </section>
+        <section className="card">
+          <h3>Reparto</h3>
+          <div className="bars">
+            {r.dist.map(d => (
+              <div className="bar wide" key={d.stars}>
+                <span>{d.stars} ★</span>
+                <div className="track"><i style={{ width: `${(d.n / max) * 100}%` }} /></div>
+                <span>{d.n}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+      <section className="card">
+        <div className="chead"><h3>Últimas opiniones</h3><span className="mono mu">más recientes primero</span></div>
+        <ul className="toplist oplist">
+          {r.latest.map(x => (
+            <li key={x.id}>
+              <span className="rstars" aria-label={`${x.stars} de 5`}>{x.stars}★</span>
+              <div><strong>{x.name}</strong> <span className="mu">· {ago(new Date(x.at).getTime())}</span>{x.comment && <p className="rcom">{x.comment}</p>}</div>
+              <Danger label="Borrar" onRun={() => del(x.id)} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}
+
 /* ───────── Velocidad (Core Web Vitals) ─────────
    Umbrales de Google: bueno / mejorable / malo. p75 = lo que logra el 75 % de las visitas. */
 const VITALS: { k: VitalName; l: string; what: string; good: number; poor: number; fmt: (v: number) => string }[] = [
@@ -470,7 +524,7 @@ function VitalsTab() {
 
 const flat = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-const TABS = [["res", "Resumen"], ["sales", "Ventas"], ["com", "Comunidad"], ["rep", "Denuncias"], ["admin", "Gestión"], ["speed", "Velocidad"], ["trash", "Papelera"]] as const;
+const TABS = [["res", "Resumen"], ["sales", "Ventas"], ["com", "Comunidad"], ["rep", "Denuncias"], ["admin", "Gestión"], ["rate", "Opiniones"], ["speed", "Velocidad"], ["trash", "Papelera"]] as const;
 
 export default function Dashboard() {
   const { user, users, posts, deletePost, deleteUser } = useAuth();
@@ -574,6 +628,7 @@ export default function Dashboard() {
         <section className="card dash-err" role="alert"><p className="err">{stErr}</p><button className="btn ghost sm" onClick={retry}>Reintentar</button></section>
       ) : !st ? <i className="sk h320 w100p" /> : tab === "sales" ? <SalesTab s={st} /> : <CommunityTab s={st} m={m} />)}
 
+      {tab === "rate" && <RatingsTab />}
       {tab === "speed" && <VitalsTab />}
       {tab === "trash" && <TrashTab />}
 

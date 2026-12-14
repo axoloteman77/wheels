@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { SUPPORT_EMAIL } from "@/lib/site";
 import { Logo } from "./ui";
+import { RateLink } from "./Rate";
 
 /* Pie de página (solo en escritorio: en el celular está la barra de abajo) */
 export function Footer() {
@@ -17,6 +18,7 @@ export function Footer() {
         <p className="mono">Explora</p>
         <Link href="/">Inicio</Link>
         {user ? <Link href={`/u/${user.handle}`}>Mi perfil</Link> : <Link href="/login">Únete gratis</Link>}
+        <RateLink />
       </nav>
       <div className="fcol">
         <p className="mono">Contacto</p>

@@ -211,6 +211,25 @@ export async function adminUsage(): Promise<Usage> {
   return { dbBytes: r.db_bytes, storageBytes: r.storage_bytes, files: r.storage_files, users: r.users, mau: r.mau, emailsToday: r.emails_today, emailsHour: r.emails_hour };
 }
 
+/* ───────── Calificación de la página (sin cuenta; una por persona) ───────── */
+export async function rateSite(name: string, stars: number, comment: string): Promise<{ err: Result; updated?: boolean }> {
+  const { data, error } = await supabase().rpc("rate_site", { p_name: name, p_stars: stars, p_comment: comment });
+  if (error) return { err: /rate_site/.test(error.message) && /function|schema cache/i.test(error.message) ? "Las calificaciones todavía no están activas." : errMsg(error) };
+  return { err: null, updated: data === "updated" };
+}
+export type RatingRec = { id: number; name: string; stars: number; comment: string | null; at: string };
+export type Ratings = { avg: number | null; n: number; dist: { stars: number; n: number }[]; latest: RatingRec[] };
+export async function adminRatings(): Promise<Ratings> {
+  const { data, error } = await supabase().rpc("admin_ratings");
+  if (error) throw new Error(/admin_ratings/.test(error.message) && /function|schema cache/i.test(error.message) ? "Falta correr la migración de calificaciones en Supabase." : errMsg(error)!);
+  const d = data as Ratings;
+  return { avg: d.avg == null ? null : Number(d.avg), n: Number(d.n), dist: d.dist.map(x => ({ stars: x.stars, n: Number(x.n) })), latest: d.latest };
+}
+export async function deleteRating(id: number): Promise<Result> {
+  const { error } = await supabase().rpc("admin_delete_rating", { target: id });
+  return errMsg(error);
+}
+
 /* Velocidad real (Core Web Vitals): p75 por métrica, por dispositivo y por tipo de página */
 export type VitalName = "LCP" | "INP" | "CLS";
 export type VitalRow = { name: VitalName; p75: number; n: number; device?: "mobile" | "desktop"; page?: string };
