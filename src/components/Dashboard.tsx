@@ -5,6 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { Odometer } from "./Odometer";
 import { SplitText } from "./SplitText";
 import { Avatar, Icon } from "./ui";
+import { adminVitals, type VitalName, type Vitals } from "@/lib/store";
 import { LIMITS, REPORT_REASONS, adminPurge, adminTrash, daysLeft, restorePost, suspendUser, type TrashRec, adminMetrics, adminStats, adminUsage, ago, listReports, setReportsStatus, type Metrics, type ReportRec, type Stats, type Usage } from "@/lib/store";
 import { catLabel, catShort } from "@/lib/categories";
 
@@ -392,9 +393,84 @@ function TrashTab() {
   );
 }
 
+/* ───────── Velocidad (Core Web Vitals) ─────────
+   Umbrales de Google: bueno / mejorable / malo. p75 = lo que logra el 75 % de las visitas. */
+const VITALS: { k: VitalName; l: string; what: string; good: number; poor: number; fmt: (v: number) => string }[] = [
+  { k: "LCP", l: "Carga", what: "lo principal se ve en", good: 2500, poor: 4000, fmt: v => `${(v / 1000).toLocaleString("es-BO", { maximumFractionDigits: 1 })} s` },
+  { k: "INP", l: "Respuesta", what: "responde al tocar en", good: 200, poor: 500, fmt: v => `${Math.round(v)} ms` },
+  { k: "CLS", l: "Estabilidad", what: "cuánto salta al cargar", good: 0.1, poor: 0.25, fmt: v => v.toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) },
+];
+const rate = (k: VitalName, v: number) => { const d = VITALS.find(x => x.k === k)!; return v <= d.good ? "good" : v <= d.poor ? "mid" : "poor"; };
+const RATE_L = { good: "Bueno", mid: "Mejorable", poor: "Lento" } as const;
+const PAGE_L: Record<string, string> = { "/": "Inicio", "/p/[id]": "Publicación", "/u/[handle]": "Perfil", "/dashboard": "Dashboard", "/login": "Login", "/auth": "Correos (auth)" };
+
+function VitalsTab() {
+  const [days, setDays] = useState(7);
+  const [v, setV] = useState<{ days: number; d: Vitals } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    adminVitals(days).then(d => { if (alive) { setV({ days, d }); setErr(null); } }, (e: Error) => { if (alive) setErr(e.message); });
+    return () => { alive = false; };
+  }, [days]);
+  const pick = (
+    <div className="chips" role="group" aria-label="Periodo">
+      {[7, 30].map(n => <button key={n} className={`chip${days === n ? " on" : ""}`} aria-pressed={days === n} onClick={() => setDays(n)}>{n} días</button>)}
+    </div>
+  );
+  if (err) return <section className="card dash-err" role="alert"><p className="err">{err}</p></section>;
+  if (!v || v.days !== days) return <>{pick}<i className="sk h220 w100p" /></>;
+  const { d } = v;
+  if (!d.all.length) return <>{pick}<section className="card"><p className="mu">Aún no hay mediciones. Se anotan solas con cada visita a la web publicada.</p></section></>;
+  const pages = [...new Set(d.pages.map(r => r.page!))]
+    .map(pg => ({ pg, m: Object.fromEntries(d.pages.filter(r => r.page === pg).map(r => [r.name, r])) as Partial<Record<VitalName, (typeof d.pages)[number]>> }))
+    .sort((a, b) => (b.m.LCP?.p75 ?? 0) - (a.m.LCP?.p75 ?? 0));
+  return (
+    <>
+      {pick}
+      <div className="kpis three">
+        {VITALS.map(x => {
+          const r = d.all.find(a => a.name === x.k);
+          const dev = (w: "mobile" | "desktop") => d.device.find(a => a.name === x.k && a.device === w);
+          const m = dev("mobile"), c = dev("desktop");
+          return (
+            <div className="card kpi vital" key={x.k}>
+              <span className="kl">{x.l} <span className="mono">({x.k})</span></span>
+              {r ? <>
+                <b>{x.fmt(r.p75)}</b>
+                <span className={`vrate ${rate(x.k, r.p75)}`}>{RATE_L[rate(x.k, r.p75)]}</span>
+                <span className="kl">{x.what} · {r.n} mediciones</span>
+                <span className="mono mu vdev">Celular {m ? x.fmt(m.p75) : "—"} · Compu {c ? x.fmt(c.p75) : "—"}</span>
+              </> : <span className="mu">Sin datos aún</span>}
+            </div>
+          );
+        })}
+      </div>
+      <section className="card">
+        <div className="chead"><h3>Por página</h3><span className="mono mu">más lentas primero</span></div>
+        <div className="tblwrap">
+          <table>
+            <thead><tr><th>Página</th>{VITALS.map(x => <th key={x.k}>{x.l}</th>)}<th>Mediciones</th></tr></thead>
+            <tbody>
+              {pages.map(({ pg, m }) => (
+                <tr key={pg}>
+                  <td>{PAGE_L[pg] ?? pg}</td>
+                  {VITALS.map(x => { const r = m[x.k]; return <td key={x.k}>{r ? <span className={`vval ${rate(x.k, r.p75)}`}>{x.fmt(r.p75)}</span> : <span className="mu">—</span>}</td>; })}
+                  <td className="mu">{Math.max(...Object.values(m).map(r => r!.n))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <p className="mu vnote">Cada valor es el p75: lo que logra el 75 % de las visitas, como lo mide Google. Se guardan 30 días.</p>
+    </>
+  );
+}
+
 const flat = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-const TABS = [["res", "Resumen"], ["sales", "Ventas"], ["com", "Comunidad"], ["rep", "Denuncias"], ["admin", "Gestión"], ["trash", "Papelera"]] as const;
+const TABS = [["res", "Resumen"], ["sales", "Ventas"], ["com", "Comunidad"], ["rep", "Denuncias"], ["admin", "Gestión"], ["speed", "Velocidad"], ["trash", "Papelera"]] as const;
 
 export default function Dashboard() {
   const { user, users, posts, deletePost, deleteUser } = useAuth();
@@ -498,6 +574,7 @@ export default function Dashboard() {
         <section className="card dash-err" role="alert"><p className="err">{stErr}</p><button className="btn ghost sm" onClick={retry}>Reintentar</button></section>
       ) : !st ? <i className="sk h320 w100p" /> : tab === "sales" ? <SalesTab s={st} /> : <CommunityTab s={st} m={m} />)}
 
+      {tab === "speed" && <VitalsTab />}
       {tab === "trash" && <TrashTab />}
 
       {tab === "admin" && (

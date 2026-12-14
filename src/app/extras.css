@@ -334,3 +334,14 @@ input,select,textarea{font-size:16px!important}
 .trashed .photo{opacity:.55;filter:grayscale(.6)}
 .trashnote{display:grid;gap:4px;margin:6px 0 14px;font-size:13px}
 .trashnote p{margin:0}
+
+/* Velocidad (Core Web Vitals) */
+.kpis.three{grid-template-columns:repeat(3,1fr)}
+@media (max-width:860px){.kpis.three{grid-template-columns:1fr}.kpis.three>:last-child:nth-child(odd){grid-column:auto}}
+.vital b{margin-top:6px}
+.vrate,.vval{justify-self:start;padding:2px 8px;border-radius:6px;font:700 12px var(--mono)}
+.vrate.good,.vval.good{background:color-mix(in srgb,#2ecc71 22%,transparent);color:#7ee2a8}
+.vrate.mid,.vval.mid{background:color-mix(in srgb,#ffb020 22%,transparent);color:#ffd27a}
+.vrate.poor,.vval.poor{background:color-mix(in srgb,#ff4d4f 22%,transparent);color:#ff9a9b}
+.vdev{font-size:11px}
+.vnote{font-size:12px;margin-top:8px}

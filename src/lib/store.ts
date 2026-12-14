@@ -211,6 +211,18 @@ export async function adminUsage(): Promise<Usage> {
   return { dbBytes: r.db_bytes, storageBytes: r.storage_bytes, files: r.storage_files, users: r.users, mau: r.mau, emailsToday: r.emails_today, emailsHour: r.emails_hour };
 }
 
+/* Velocidad real (Core Web Vitals): p75 por métrica, por dispositivo y por tipo de página */
+export type VitalName = "LCP" | "INP" | "CLS";
+export type VitalRow = { name: VitalName; p75: number; n: number; device?: "mobile" | "desktop"; page?: string };
+export type Vitals = { all: VitalRow[]; device: VitalRow[]; pages: VitalRow[] };
+export async function adminVitals(days = 7): Promise<Vitals> {
+  const { data, error } = await supabase().rpc("admin_vitals", { days });
+  if (error) throw new Error(/admin_vitals/.test(error.message) && /function|schema cache/i.test(error.message) ? "Falta correr la migración de velocidad en Supabase." : errMsg(error)!);
+  const d = data as Vitals;
+  const num = (r: VitalRow) => ({ ...r, p75: Number(r.p75), n: Number(r.n) });
+  return { all: d.all.map(num), device: d.device.map(num), pages: d.pages.map(num) };
+}
+
 /* Se pasa la zona horaria del navegador para que "hoy" y los días del gráfico sean los del admin */
 export async function adminMetrics(): Promise<Metrics> {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";

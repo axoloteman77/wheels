@@ -13,6 +13,7 @@ import { Loader, Toast } from "@/components/Shell";
 import { ShareModal } from "@/components/ShareModal";
 import { PostModal } from "@/components/PostModal";
 import { SITE } from "@/lib/site";
+import { WebVitals } from "@/components/WebVitals";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <AppProvider>
           <AuthProvider>
+            <WebVitals />
             <Sprite />
             <ScrollWheel />
             <Loader />
